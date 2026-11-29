@@ -105,4 +105,18 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     boolean existsByProductIdAndColorAndWeightClassAndGripSizeAndIdNot(Integer productId, String color,
                                                                        String weightClass, String gripSize,
                                                                        Integer id);
+
+    /** Số biến thể (của sản phẩm chưa xoá mềm) theo từng mã cân nặng: [weightClass, count]. */
+    @Query("""
+            select v.weightClass, count(v) from ProductVariant v
+            where v.product.deleted = false
+            group by v.weightClass
+            """)
+    List<Object[]> countLiveVariantsByWeightClass();
+
+    /** Biến thể của sản phẩm chưa xoá mềm đang dùng mã cân nặng này (chặn xoá cân nặng). */
+    long countByWeightClassAndProductDeletedFalse(String weightClass);
+
+    /** Mọi biến thể (kể cả của sản phẩm đã xoá) đang dùng mã này – khoá ngoại không cho đổi mã khi còn biến thể. */
+    long countByWeightClass(String weightClass);
 }

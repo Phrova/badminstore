@@ -20,7 +20,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.example.demo.catalog.service.ProductService;
+import com.example.demo.catalog.service.ProductService;
 import com.example.demo.cart.service.CartService;
 
 /**
@@ -28,7 +28,7 @@ import com.example.demo.cart.service.CartService;
  *
  * Nguyên tắc kiểm tra số lượng (tiêu chí "validate chính xác số lượng" mức Khá):
  * – luôn đọc lại tồn kho từ DB ở MỌI thao tác (thêm/sửa), không tin số lượng từ client;
- * – số lượng 1 dòng từ 1..{@value #MAX_QUANTITY_PER_LINE} và không vượt tồn kho hiện tại;
+ * – số lượng 1 dòng tối thiểu 1 và KHÔNG vượt tồn kho hiện tại của phiên bản (không còn trần cố định);
  * – khi cộng dồn số lượng cũ + số lượng mới vẫn phải ≤ tồn kho.
  */
 @Service
@@ -151,13 +151,10 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm này trong giỏ hàng của bạn."));
     }
 
-    /** Số lượng hợp lệ cho 1 dòng giỏ: từ 1 đến {@value #MAX_QUANTITY_PER_LINE}. */
+    /** Số lượng hợp lệ cho 1 dòng giỏ: tối thiểu 1. Trần là tồn kho của biến thể (kiểm tra riêng, không cố định). */
     private void requireValidQuantity(int quantity) {
         if (quantity < 1) {
             throw new BusinessException("Số lượng phải từ 1 trở lên.");
-        }
-        if (quantity > MAX_QUANTITY_PER_LINE) {
-            throw new BusinessException("Mỗi phiên bản chỉ được đặt tối đa " + MAX_QUANTITY_PER_LINE + " sản phẩm.");
         }
     }
 
@@ -194,7 +191,7 @@ public class CartServiceImpl implements CartService {
     }
 
     private int maxQuantity(ProductVariant variant) {
-        return Math.max(0, Math.min(variant.getStockQuantity(), MAX_QUANTITY_PER_LINE));
+        return Math.max(0, variant.getStockQuantity());
     }
 
     private CartLine toLine(CartItem item, ProductVariant variant) {

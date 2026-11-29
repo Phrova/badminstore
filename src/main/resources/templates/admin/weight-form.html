@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title th:text="${weightId == null} ? 'Thêm cân nặng' : 'Sửa cân nặng'">Cân nặng</title>
+</head>
+<body>
+
+<th:block layout:fragment="content">
+
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/admin}">Tổng quan</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/admin/can-nang}">Cân nặng</a></li>
+            <li class="breadcrumb-item active" aria-current="page"
+                th:text="${weightId == null} ? 'Thêm mới' : 'Chỉnh sửa'">Thêm mới</li>
+        </ol>
+    </nav>
+
+    <div class="page-head">
+        <h1 class="page-title">
+            <i class="bi bi-speedometer" aria-hidden="true"></i>
+            <span th:text="${weightId == null} ? 'Thêm cân nặng mới' : |Sửa cân nặng #${weightId}|">Cân nặng</span>
+        </h1>
+        <a class="btn btn-sm btn-outline-secondary" th:href="@{/admin/can-nang}">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Danh sách cân nặng
+        </a>
+    </div>
+
+    <div class="alert alert-warning" th:if="${formError != null}" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <span th:text="${formError}">Lý do lỗi</span>
+    </div>
+
+    <form th:action="${weightId == null} ? @{/admin/can-nang} : @{/admin/can-nang/{id}(id=${weightId})}"
+          th:object="${form}" method="post"
+          data-confirm="Lưu thông tin cân nặng này?">
+        <div class="row g-3">
+            <div class="col-lg-7">
+                <div class="card-soft">
+                    <div class="card-header fw-semibold"><i class="bi bi-card-heading" aria-hidden="true"></i>
+                        Thông tin cân nặng</div>
+                    <div class="card-body row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="code">Mã cân nặng <span class="text-danger">*</span></label>
+                            <input class="form-control text-uppercase" id="code" th:field="*{code}"
+                                   th:classappend="${#fields.hasErrors('code')} ? 'is-invalid'"
+                                   th:aria-invalid="${#fields.hasErrors('code')}"
+                                   maxlength="10" required placeholder="3U">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('code')}" th:errors="*{code}">
+                                Mã không hợp lệ
+                            </div>
+                            <div class="form-text">Ví dụ 2U, 3U, 4U, 5U, 6U. Chỉ đổi được mã khi chưa có biến thể nào dùng.</div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="sortOrder">Thứ tự hiển thị <span class="text-danger">*</span></label>
+                            <input class="form-control" id="sortOrder" th:field="*{sortOrder}" type="number"
+                                   th:classappend="${#fields.hasErrors('sortOrder')} ? 'is-invalid'"
+                                   th:aria-invalid="${#fields.hasErrors('sortOrder')}"
+                                   min="0" max="999" required>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('sortOrder')}"
+                                 th:errors="*{sortOrder}">Thứ tự không hợp lệ</div>
+                            <div class="form-text">Số nhỏ hiện trước trong ô chọn cân nặng.</div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="weightRange">Khoảng trọng lượng</label>
+                            <input class="form-control" id="weightRange" th:field="*{weightRange}"
+                                   th:classappend="${#fields.hasErrors('weightRange')} ? 'is-invalid'"
+                                   th:aria-invalid="${#fields.hasErrors('weightRange')}"
+                                   maxlength="50" placeholder="85 – 89 g">
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('weightRange')}"
+                                 th:errors="*{weightRange}">Khoảng trọng lượng không hợp lệ</div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="description">Mô tả</label>
+                            <textarea class="form-control" id="description" th:field="*{description}"
+                                      th:classappend="${#fields.hasErrors('description')} ? 'is-invalid'"
+                                      th:aria-invalid="${#fields.hasErrors('description')}"
+                                      rows="3" maxlength="500"
+                                      placeholder="Phổ biến cho nam, cân bằng giữa lực đập và tốc độ…"></textarea>
+                            <div class="invalid-feedback" th:if="${#fields.hasErrors('description')}"
+                                 th:errors="*{description}">Mô tả không hợp lệ</div>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary flex-grow-1" type="submit">
+                            <i class="bi bi-save" aria-hidden="true"></i> Lưu cân nặng
+                        </button>
+                        <a class="btn btn-outline-secondary" th:href="@{/admin/can-nang}">Huỷ</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="alert alert-info small mt-0">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    Xoá cân nặng chỉ là <strong>xoá mềm</strong>: biến thể và đơn hàng cũ vẫn giữ dữ liệu.
+                    Hệ thống sẽ chặn xoá nếu vẫn còn biến thể đang dùng mức này. Thêm lại một mã đã xoá sẽ khôi phục mã đó.
+                </div>
+            </div>
+        </div>
+    </form>
+
+</th:block>
+
+</body>
+</html>

@@ -20,8 +20,10 @@ import java.util.Optional;
  */
 public interface CheckoutService {
 
+    /** Phí cố định của shop – CHỈ dùng khi tích hợp GHN bị tắt trong cấu hình (bình thường phí lấy từ API GHN). */
     public static final BigDecimal SHIPPING_FEE = new BigDecimal("30000");
 
+    /** Khuyến mãi của shop: đơn từ ngưỡng này được miễn phí vận chuyển. */
     public static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("5000000");
 
     CheckoutSummary preview(Integer userId, String rawVoucherCode);

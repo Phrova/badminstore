@@ -28,7 +28,9 @@ public class SecurityConfig {
             "/", "/dang-nhap", "/dang-ky",
             "/san-pham/**", "/tim-kiem", "/so-sanh/**",
             "/css/**", "/js/**", "/images/**", "/uploads/**", "/webjars/**",
-            "/favicon.ico", "/error/**"
+            "/favicon.ico", "/error/**",
+            // VNPay chuyển khách về + gọi IPN (không cần đăng nhập; dữ liệu được kiểm tra bằng chữ ký HMAC-SHA512)
+            "/thanh-toan/vnpay/**", "/api/vnpay/**"
     };
 
     /**

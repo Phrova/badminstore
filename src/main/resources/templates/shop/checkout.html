@@ -109,7 +109,7 @@
                             <input class="form-check-input" type="radio" th:field="*{paymentMethod}"
                                    th:id="|method-${method.name()}|" th:value="${method.name()}">
                             <i class="bi fs-5 text-primary" aria-hidden="true"
-                               th:classappend="${method.name() == 'COD'} ? 'bi-cash-coin' : 'bi-bank'"></i>
+                               th:classappend="${method.name() == 'COD'} ? 'bi-cash-coin' : (${method.name() == 'VNPAY'} ? 'bi-credit-card-2-front' : 'bi-bank')"></i>
                             <span>
                                 <span class="fw-semibold" th:text="${method.label}">Phương thức</span>
                                 <span class="d-block text-muted small" th:if="${method.name() == 'COD'}">
@@ -117,6 +117,9 @@
                                 </span>
                                 <span class="d-block text-muted small" th:if="${method.name() == 'BANK_TRANSFER'}">
                                     Quét mã QR chuyển khoản ngay sau khi đặt hàng; BadStore xác nhận và gửi hàng sau khi nhận được tiền.
+                                </span>
+                                <span class="d-block text-muted small" th:if="${method.name() == 'VNPAY'}">
+                                    Chuyển sang cổng VNPay để trả bằng thẻ ATM nội địa, thẻ quốc tế hoặc quét QR – đơn được ghi nhận đã thanh toán ngay.
                                 </span>
                             </span>
                         </label>
@@ -140,8 +143,19 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-lg w-100"
-                        th:disabled="${summary.cart.hasIssues or addresses.isEmpty()}">
+                <!-- Phí ship lấy từ GHN: chưa tính được (địa chỉ thiếu mã GHN / GHN lỗi) thì chưa cho đặt hàng -->
+                <div class="alert alert-warning small mb-2" role="alert" data-shipping-unavailable
+                     th:classappend="${summary.shippingFeeAvailable} ? 'd-none' : ''">
+                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    Chưa tính được phí giao hàng từ <strong>Giao Hàng Nhanh</strong> cho địa chỉ này.
+                    Hãy <a th:href="@{/dia-chi}">sửa địa chỉ</a> và chọn lại Tỉnh/Thành – Phường/Xã
+                    từ danh sách của GHN – địa chỉ nhập tay hoặc địa chỉ cũ còn Quận/Huyện không dùng được
+                    (hoặc thử lại sau ít phút nếu GHN đang gián đoạn).
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100" data-place-order
+                        th:attr="data-base-disabled=${summary.cart.hasIssues or addresses.isEmpty()}"
+                        th:disabled="${summary.cart.hasIssues or addresses.isEmpty() or !summary.shippingFeeAvailable}">
                     <i class="bi bi-bag-check" aria-hidden="true"></i> Đặt hàng
                 </button>
             </form>
@@ -151,8 +165,8 @@
         <div class="col-lg-4 order-1 order-lg-2">
             <div class="card border-0 shadow-sm summary-card" data-ghn-fee-preview
                  th:attr="data-subtotal=${summary.cart.subtotal},data-discount=${summary.discountAmount},
-                          data-default-fee=${shopShippingFee},data-free-shipping=${summary.freeShipping},
-                          data-weight=${ghnWeightGram},data-ghn-shipping=${ghnShippingEnabled}">
+                          data-default-fee=${shopShippingFee},data-free-shipping=${summary.amountToFreeShipping.signum() == 0},
+                          data-weight=${ghnWeightGram},data-ghn-shipping=${ghnShippingEnabled},data-ghn-new-model=${ghnNewAddress}">
                 <div class="card-header d-flex justify-content-between align-items-center gap-2">
                     <span class="fw-semibold"><i class="bi bi-receipt text-primary" aria-hidden="true"></i> Đơn hàng của bạn</span>
                     <!-- Trên điện thoại tóm tắt thu gọn; tổng tiền vẫn luôn hiện bên dưới -->
@@ -226,9 +240,11 @@
                                 </span>
                             </span>
                             <span>
-                                <span th:if="${summary.freeShipping}" class="text-success fw-semibold">Miễn phí</span>
-                                <span th:unless="${summary.freeShipping}" data-shipping-fee
+                                <span th:if="${summary.freeShipping}" data-shipping-fee class="text-success fw-semibold">Miễn phí</span>
+                                <span th:if="${!summary.freeShipping and summary.shippingFeeAvailable}" data-shipping-fee
                                       th:insert="~{fragments/common :: money(${summary.shippingFee})}">0 ₫</span>
+                                <span th:if="${!summary.shippingFeeAvailable}" data-shipping-fee
+                                      class="text-warning-emphasis fw-semibold">Chưa tính được</span>
                             </span>
                         </div>
 

@@ -3,6 +3,7 @@ package com.example.demo.checkout.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -151,6 +152,115 @@ class CheckoutServiceTest {
     }
 
     @Test
+    @DisplayName("GHN bật: phí ship của đơn lấy từ API GHN theo địa chỉ, không dùng 30.000 ₫ cố định")
+    void placeOrder_usesGhnFeeWhenGhnEnabled() {
+        CartItem cartItem = cartItem(50, variant(11, 10, "1490000"), 2);
+        UserAddress address = address("Nguyễn Văn A", "0987654321");
+        address.setDistrictId(1442);
+        address.setWardCode("20110");
+        when(ghnAddressService.isShippingAvailable()).thenReturn(true);
+        when(ghnAddressService.shippingWeight(2)).thenReturn(1800);
+        when(ghnAddressService.feeOrNull(1442, "20110", 1800)).thenReturn(new BigDecimal("119900"));
+        when(cartItemRepository.findCartByUserId(USER_ID)).thenReturn(List.of(cartItem));
+        when(addressService.requireOwned(USER_ID, ADDRESS_ID)).thenReturn(address);
+        when(orderRepository.findByOrderCode(anyString())).thenReturn(Optional.empty());
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order order = checkoutService.placeOrder(USER_ID, form("COD", null));
+
+        assertThat(order.getShippingFee()).isEqualByComparingTo("119900");
+        assertThat(order.getTotalAmount()).isEqualByComparingTo("3099900");
+    }
+
+    @Test
+    @DisplayName("GHN bật nhưng không tính được phí (địa chỉ nhập tay / GHN lỗi) ⇒ chặn đặt hàng, không lưu gì")
+    void placeOrder_blockedWhenGhnCannotQuote() {
+        CartItem cartItem = cartItem(50, variant(11, 10, "1490000"), 2);
+        when(ghnAddressService.isShippingAvailable()).thenReturn(true);
+        when(cartItemRepository.findCartByUserId(USER_ID)).thenReturn(List.of(cartItem));
+        when(addressService.requireOwned(USER_ID, ADDRESS_ID)).thenReturn(address("Nguyễn Văn A", "0987654321"));
+        when(orderRepository.findByOrderCode(anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> checkoutService.placeOrder(USER_ID, form("COD", null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Chưa tính được phí giao hàng từ Giao Hàng Nhanh");
+
+        verify(orderRepository, never()).save(any());
+        verify(paymentRepository, never()).save(any());
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("GHN dùng địa chỉ MỚI 2 cấp nhưng địa chỉ còn Quận/Huyện (kiểu cũ) ⇒ chặn đặt hàng, không hỏi phí GHN")
+    void placeOrder_blockedForLegacyAddressWhenGhnUsesNewModel() {
+        CartItem cartItem = cartItem(50, variant(11, 10, "1490000"), 2);
+        UserAddress legacy = address("Nguyễn Văn A", "0987654321");
+        legacy.setProvinceId(202);
+        legacy.setDistrictId(1442);
+        legacy.setWardCode("20110");
+        when(ghnAddressService.isShippingAvailable()).thenReturn(true);
+        when(ghnAddressService.isNewAddressModel()).thenReturn(true);
+        when(cartItemRepository.findCartByUserId(USER_ID)).thenReturn(List.of(cartItem));
+        when(addressService.requireOwned(USER_ID, ADDRESS_ID)).thenReturn(legacy);
+        when(orderRepository.findByOrderCode(anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> checkoutService.placeOrder(USER_ID, form("COD", null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Chưa tính được phí giao hàng từ Giao Hàng Nhanh")
+                .hasMessageContaining("Quận/Huyện");
+
+        // Không hỏi phí GHN theo mã quận cũ (GHN sẽ từ chối tạo vận đơn) và không ghi gì xuống DB.
+        verify(ghnAddressService, never()).feeOrNull(any(Integer.class), any(), anyInt());
+        verify(orderRepository, never()).save(any());
+        verify(paymentRepository, never()).save(any());
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("Đơn ≥ 5.000.000 ₫ khi GHN bật: địa chỉ GHN không nhận ⇒ vẫn chặn đặt hàng dù miễn phí ship")
+    void placeOrder_freeShippingStillRequiresValidGhnAddress() {
+        CartItem cartItem = cartItem(50, variant(11, 10, "3000000"), 2);   // 6.000.000
+        UserAddress address = newModelAddress();
+        when(ghnAddressService.isShippingAvailable()).thenReturn(true);
+        when(ghnAddressService.isNewAddressModel()).thenReturn(true);
+        when(ghnAddressService.shippingWeight(2)).thenReturn(1800);
+        when(ghnAddressService.feeOrNull(address, 1800)).thenReturn(null);   // GHN không giao được địa chỉ này
+        when(cartItemRepository.findCartByUserId(USER_ID)).thenReturn(List.of(cartItem));
+        when(addressService.requireOwned(USER_ID, ADDRESS_ID)).thenReturn(address);
+        when(orderRepository.findByOrderCode(anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> checkoutService.placeOrder(USER_ID, form("COD", null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Chưa tính được phí giao hàng từ Giao Hàng Nhanh");
+
+        verify(orderRepository, never()).save(any());
+        verify(paymentRepository, never()).save(any());
+        verify(cartItemRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("Đơn ≥ 5.000.000 ₫ khi GHN bật + địa chỉ mới hợp lệ ⇒ đặt được, phí ship 0 ₫")
+    void placeOrder_freeShippingWithValidGhnAddress() {
+        CartItem cartItem = cartItem(50, variant(11, 10, "3000000"), 2);   // 6.000.000
+        UserAddress address = newModelAddress();
+        when(ghnAddressService.isShippingAvailable()).thenReturn(true);
+        when(ghnAddressService.isNewAddressModel()).thenReturn(true);
+        when(ghnAddressService.shippingWeight(2)).thenReturn(1800);
+        when(ghnAddressService.feeOrNull(address, 1800)).thenReturn(new BigDecimal("45000"));
+        when(cartItemRepository.findCartByUserId(USER_ID)).thenReturn(List.of(cartItem));
+        when(addressService.requireOwned(USER_ID, ADDRESS_ID)).thenReturn(address);
+        when(orderRepository.findByOrderCode(anyString())).thenReturn(Optional.empty());
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order order = checkoutService.placeOrder(USER_ID, form("COD", null));
+
+        assertThat(order.getShippingFee()).isEqualByComparingTo("0");             // GHN báo 45.000 nhưng shop miễn phí
+        assertThat(order.getTotalAmount()).isEqualByComparingTo("6000000");
+        assertThat(order.getShippingDistrictId()).isNull();                      // địa chỉ kiểu mới: không có Quận/Huyện
+        assertThat(order.getShippingWardCode()).isEqualTo("90816");
+    }
+
+    @Test
     @DisplayName("Voucher phần trăm bị cắt theo mức giảm tối đa và đơn lớn được miễn phí ship")
     void placeOrder_appliesVoucherWithCapAndFreeShipping() {
         CartItem cartItem = cartItem(50, variant(11, 10, "3000000"), 2);   // 6.000.000
@@ -208,7 +318,7 @@ class CheckoutServiceTest {
 
         assertThatThrownBy(() -> checkoutService.placeOrder(USER_ID, form("CASH", null)))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("chỉ hỗ trợ COD hoặc chuyển khoản");
+                .hasMessageContaining("chỉ hỗ trợ COD, chuyển khoản ngân hàng hoặc VNPay");
 
         assertThatThrownBy(() -> checkoutService.placeOrder(USER_ID, form("KHONG_TON_TAI", null)))
                 .isInstanceOf(BusinessException.class)
@@ -276,6 +386,7 @@ class CheckoutServiceTest {
         address.setDistrictId(1489);
         address.setWardCode("1A0216");
         when(addressService.findOwned(USER_ID, ADDRESS_ID)).thenReturn(Optional.of(address));
+        when(ghnAddressService.isShippingAvailable()).thenReturn(true);   // GHN đang bật
         when(ghnAddressService.shippingWeight(2)).thenReturn(1800);
         when(ghnAddressService.feeOrNull(1489, "1A0216", 1800)).thenReturn(new BigDecimal("24000"));
 
@@ -333,6 +444,19 @@ class CheckoutServiceTest {
         address.setDistrictName("Quận 1");
         address.setWardName("Phường Bến Thành");
         address.setAddressDetail("123 Nguyễn Trãi");
+        return address;
+    }
+
+    /** Địa chỉ kiểu MỚI 2 cấp của GHN: Tỉnh/Thành → Phường/Xã, không có Quận/Huyện. */
+    private UserAddress newModelAddress() {
+        UserAddress address = address("Thùy Dương", "0934372468");
+        address.setProvinceId(11);
+        address.setProvinceName("Quảng Ninh");
+        address.setDistrictId(null);
+        address.setDistrictName(null);
+        address.setWardCode("90816");
+        address.setWardName("Phường Vàng Danh");
+        address.setAddressDetail("26");
         return address;
     }
 

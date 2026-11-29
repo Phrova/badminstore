@@ -20,8 +20,6 @@
 (function () {
     'use strict';
 
-    /** Giới hạn mỗi dòng giỏ hàng – khớp CartService.MAX_QUANTITY_PER_LINE. */
-    var MAX_QUANTITY = 20;
     var SEPARATOR = '\u0000';
 
     /** Định dạng tiền ở trình duyệt cho khớp server: 1.250.000 ₫ */
@@ -391,7 +389,7 @@
             });
 
             if (quantity) {
-                var max = outOfStock ? 1 : Math.min(variant.stock, MAX_QUANTITY);
+                var max = outOfStock ? 1 : variant.stock;   // trần = tồn kho của phiên bản đang chọn
                 quantity.setAttribute('max', String(max));
                 var value = parseInt(quantity.value, 10);
                 if (isNaN(value) || value < 1) {

@@ -3,7 +3,7 @@
 <body>
 
 <!--
-  Menu dọc của khu quản trị. Controller đặt model "adminMenu" = dashboard|pos|orders|products|brands|categories|vouchers|users
+  Menu dọc của khu quản trị. Controller đặt model "adminMenu" = dashboard|pos|orders|products|brands|categories|weights|vouchers|users
   để tô đậm mục đang mở (null cũng an toàn: mọi so sánh đều sai).
 -->
 <nav th:fragment="sidebar(active)" class="admin-sidebar d-flex flex-column p-3">
@@ -56,6 +56,12 @@
             <a class="nav-link" th:classappend="${active == 'categories'} ? 'active'"
                th:aria-current="${active == 'categories'} ? 'page' : null" th:href="@{/admin/loai-vot}">
                 <i class="bi bi-collection" aria-hidden="true"></i> Loại vợt
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" th:classappend="${active == 'weights'} ? 'active'"
+               th:aria-current="${active == 'weights'} ? 'page' : null" th:href="@{/admin/can-nang}">
+                <i class="bi bi-speedometer" aria-hidden="true"></i> Cân nặng
             </a>
         </li>
         <li class="nav-item">

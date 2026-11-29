@@ -9,6 +9,7 @@ import com.example.demo.catalog.entity.Category;
 import com.example.demo.catalog.entity.Product;
 import com.example.demo.catalog.entity.ProductImage;
 import com.example.demo.catalog.entity.ProductVariant;
+import com.example.demo.catalog.entity.WeightClass;
 import com.example.demo.catalog.enums.BulkPriceMode;
 import com.example.demo.catalog.enums.ProductStatus;
 import com.example.demo.catalog.enums.VariantStatus;
@@ -20,7 +21,9 @@ import com.example.demo.order.repository.OrderItemRepository;
 import com.example.demo.catalog.repository.ProductImageRepository;
 import com.example.demo.catalog.repository.ProductRepository;
 import com.example.demo.catalog.repository.ProductVariantRepository;
+import com.example.demo.catalog.repository.WeightClassRepository;
 import com.example.demo.common.util.ColorNames;
+import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Comparator;
@@ -35,7 +38,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 import com.example.demo.catalog.service.AdminProductService;
 import com.example.demo.catalog.service.FileStorageService;
 
@@ -52,7 +55,6 @@ import com.example.demo.catalog.service.FileStorageService;
 @RequiredArgsConstructor
 public class AdminProductServiceImpl implements AdminProductService {
 
-    private static final Set<String> WEIGHT_CLASSES = Set.of("2U", "3U", "4U", "5U");
     private static final Set<String> GRIP_SIZES = Set.of("G3", "G4", "G5", "G6");
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final BigDecimal THOUSAND = BigDecimal.valueOf(1000);
@@ -65,6 +67,7 @@ public class AdminProductServiceImpl implements AdminProductService {
     private final BrandRepository brandRepository;
     private final CategoryRepository categoryRepository;
     private final FileStorageService fileStorageService;
+    private final WeightClassRepository weightClassRepository;
 
     // ==================== SẢN PHẨM ====================
 
@@ -106,6 +109,17 @@ public class AdminProductServiceImpl implements AdminProductService {
     @Transactional(readOnly = true)
     public List<Category> categories() {
         return categoryRepository.findByDeletedFalseOrderByNameAsc();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WeightClass> weightClassOptions(String currentCode) {
+        List<WeightClass> options = new ArrayList<>(weightClassRepository.findByDeletedFalseOrderBySortOrderAscCodeAsc());
+        String code = currentCode == null ? "" : currentCode.trim().toUpperCase(Locale.ROOT);
+        if (!code.isEmpty() && options.stream().noneMatch(w -> w.getCode().equals(code))) {
+            weightClassRepository.findByCode(code).ifPresent(options::add);   // mã đã xoá mềm nhưng biến thể vẫn dùng
+        }
+        return options;
     }
 
     /** Sản phẩm cho khu quản trị: fetch join sẵn hãng + loại (open-in-view = false). */
@@ -438,8 +452,12 @@ public class AdminProductServiceImpl implements AdminProductService {
         if (color == null || color.isEmpty()) {
             throw new BusinessException("Vui lòng nhập màu sắc của biến thể.");
         }
-        if (!WEIGHT_CLASSES.contains(weightClass)) {
-            throw new BusinessException("Trọng lượng chỉ nhận 2U, 3U, 4U hoặc 5U.");
+        // Danh mục cân nặng nằm ở bảng weight_classes (quản lý tại /admin/can-nang).
+        // Biến thể đang sửa được giữ nguyên mã cũ kể cả khi mã đó vừa bị xoá mềm khỏi danh mục.
+        boolean keepsCurrentCode = weightClass.equals(variant.getWeightClass());
+        if (weightClass.isEmpty() || (!keepsCurrentCode && !weightClassRepository.existsByCodeAndDeletedFalse(weightClass))) {
+            throw new BusinessException("Trọng lượng \"" + weightClass + "\" không có trong danh mục cân nặng đang dùng. "
+                    + "Bạn hãy chọn trong danh sách hoặc thêm mức mới ở trang Cân nặng.");
         }
         if (!GRIP_SIZES.contains(gripSize)) {
             throw new BusinessException("Cỡ cán chỉ nhận G3, G4, G5 hoặc G6.");

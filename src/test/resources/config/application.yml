@@ -1,0 +1,8 @@
+# Cấu hình CHỈ dùng khi chạy test (classpath:/config/ được ưu tiên hơn application.yml chính).
+# Ứng dụng thật gọi API GHN thật; còn bộ test mặc định TẮT GHN (phí ship cố định của shop) để
+# không phụ thuộc mạng/tài khoản GHN. Các test về GHN tự bật lại bằng
+# @SpringBootTest(properties = {"app.ghn.enabled=true", "app.ghn.mock=true", ...}).
+app:
+  ghn:
+    enabled: false
+    mock: true

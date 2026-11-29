@@ -68,7 +68,7 @@
                             <select class="form-select" id="weightClass" th:field="*{weightClass}"
                                     th:classappend="${#fields.hasErrors('weightClass')} ? 'is-invalid'" th:aria-invalid="${#fields.hasErrors('weightClass')}" required>
                                 <option value="">-- Chọn --</option>
-                                <option th:each="weight : ${weightClasses}" th:value="${weight}" th:text="${weight}">4U</option>
+                                <option th:each="weight : ${weightClasses}" th:value="${weight.code}" th:text="${weight.label}">4U (80 – 84 g)</option>
                             </select>
                             <div class="invalid-feedback" th:if="${#fields.hasErrors('weightClass')}"
                                  th:errors="*{weightClass}">Trọng lượng không hợp lệ</div>

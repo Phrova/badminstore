@@ -111,7 +111,7 @@ class CartServiceTest {
     }
 
     @Test
-    @DisplayName("Số lượng không hợp lệ (0, âm, quá lớn) bị chặn ngay ở tầng nghiệp vụ")
+    @DisplayName("Số lượng không hợp lệ (0, âm) bị chặn ngay ở tầng nghiệp vụ")
     void addToCart_rejectsInvalidQuantity() {
         ProductVariant variant = variant(11, 100);
         when(productVariantRepository.findById(11)).thenReturn(Optional.of(variant));
@@ -123,10 +123,25 @@ class CartServiceTest {
         assertThatThrownBy(() -> cartService.addToCart(USER_ID, 11, -2))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Số lượng phải từ 1 trở lên");
+    }
 
-        assertThatThrownBy(() -> cartService.addToCart(USER_ID, 11, CartService.MAX_QUANTITY_PER_LINE + 1))
+    @Test
+    @DisplayName("Không còn trần cố định 20: đặt 50 khi tồn kho 50 là hợp lệ, vượt tồn kho (51) thì bị chặn")
+    void addToCart_limitIsStockNotFixedTwenty() {
+        ProductVariant variant = variant(11, 50);
+        when(productVariantRepository.findById(11)).thenReturn(Optional.of(variant));
+        when(cartItemRepository.findByUserIdAndProductVariantId(USER_ID, 11)).thenReturn(Optional.empty());
+        when(cartItemRepository.save(any(CartItem.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CartLine line = cartService.addToCart(USER_ID, 11, 50);
+
+        assertThat(line.getQuantity()).isEqualTo(50);
+        assertThat(line.getMaxQuantity()).isEqualTo(50);        // ô số lượng ở giỏ hàng có max = tồn kho
+
+        assertThatThrownBy(() -> cartService.addToCart(USER_ID, 11, 51))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("tối đa " + CartService.MAX_QUANTITY_PER_LINE);
+                .hasMessageContaining("Không đủ tồn kho")
+                .hasMessageContaining("chỉ còn 50 sản phẩm");
     }
 
     @Test

@@ -11,12 +11,17 @@ import com.example.demo.catalog.dto.BrandForm;
 import com.example.demo.catalog.dto.BrandRow;
 import com.example.demo.catalog.dto.CatalogUsageRow;
 import com.example.demo.catalog.dto.CategoryForm;
+import com.example.demo.catalog.dto.WeightClassForm;
+import com.example.demo.catalog.dto.WeightClassRow;
 import com.example.demo.catalog.entity.Brand;
 import com.example.demo.catalog.entity.Category;
+import com.example.demo.catalog.entity.WeightClass;
 import com.example.demo.common.exception.BusinessException;
 import com.example.demo.catalog.repository.BrandRepository;
 import com.example.demo.catalog.repository.CategoryRepository;
 import com.example.demo.catalog.repository.ProductRepository;
+import com.example.demo.catalog.repository.ProductVariantRepository;
+import com.example.demo.catalog.repository.WeightClassRepository;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
@@ -44,9 +49,123 @@ class AdminCatalogServiceTest {
     private ProductRepository productRepository;
     @Mock
     private FileStorageService fileStorageService;
+    @Mock
+    private WeightClassRepository weightClassRepository;
+    @Mock
+    private ProductVariantRepository productVariantRepository;
 
     @InjectMocks
     private AdminCatalogServiceImpl adminCatalogService;
+
+    // ==================== CÂN NẶNG VỢT ====================
+
+    @Test
+    @DisplayName("Cân nặng: danh sách gắn số biến thể đang dùng, mức chưa dùng hiện 0")
+    void searchWeightClasses_attachesVariantCount() {
+        WeightClass w4 = weight(3, "4U");
+        WeightClass w6 = weight(5, "6U");
+        when(weightClassRepository.search(null)).thenReturn(List.of(w4, w6));
+        when(productVariantRepository.countLiveVariantsByWeightClass())
+                .thenReturn(List.<Object[]>of(new Object[]{"4U", 12L}));
+
+        List<WeightClassRow> rows = adminCatalogService.searchWeightClasses("  ");
+
+        assertThat(rows).extracting(WeightClassRow::getVariantCount).containsExactly(12L, 0L);
+    }
+
+    @Test
+    @DisplayName("Thêm cân nặng: mã được chuẩn hoá (\" 6u \" ⇒ 6U), lưu khoảng gram + thứ tự")
+    void createWeightClass_normalizesCode() {
+        when(weightClassRepository.findByCode("6U")).thenReturn(Optional.empty());
+        when(weightClassRepository.save(any(WeightClass.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WeightClass created = adminCatalogService.createWeightClass(weightForm(" 6u ", "70 – 74 g", 5));
+
+        assertThat(created.getCode()).isEqualTo("6U");
+        assertThat(created.getWeightRange()).isEqualTo("70 – 74 g");
+        assertThat(created.getSortOrder()).isEqualTo(5);
+        assertThat(created.isDeleted()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Thêm cân nặng: trùng mã đang dùng ⇒ chặn; mã từng xoá mềm ⇒ khôi phục bản ghi cũ")
+    void createWeightClass_duplicateOrRestore() {
+        when(weightClassRepository.findByCode("4U")).thenReturn(Optional.of(weight(3, "4U")));
+        assertThatThrownBy(() -> adminCatalogService.createWeightClass(weightForm("4U", null, 3)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đã tồn tại");
+
+        WeightClass removed = weight(9, "1U");
+        removed.setDeleted(true);
+        when(weightClassRepository.findByCode("1U")).thenReturn(Optional.of(removed));
+        when(weightClassRepository.save(any(WeightClass.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        WeightClass restored = adminCatalogService.createWeightClass(weightForm("1U", "95 – 99 g", 0));
+
+        assertThat(restored.getId()).isEqualTo(9);
+        assertThat(restored.isDeleted()).isFalse();
+        assertThat(restored.getWeightRange()).isEqualTo("95 – 99 g");
+    }
+
+    @Test
+    @DisplayName("Thêm cân nặng: mã có ký tự lạ ⇒ chặn")
+    void createWeightClass_rejectsInvalidCode() {
+        assertThatThrownBy(() -> adminCatalogService.createWeightClass(weightForm("4 U!", null, 0)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("chỉ gồm chữ và số");
+        verify(weightClassRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Sửa cân nặng: đổi mã khi còn biến thể dùng ⇒ chặn; chỉ sửa khoảng gram/mô tả thì được")
+    void updateWeightClass_codeLockedWhileInUse() {
+        WeightClass w4 = weight(3, "4U");
+        when(weightClassRepository.findByIdAndDeletedFalse(3)).thenReturn(Optional.of(w4));
+        when(productVariantRepository.countByWeightClass("4U")).thenReturn(7L);
+
+        assertThatThrownBy(() -> adminCatalogService.updateWeightClass(3, weightForm("4UX", null, 3)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đang được 7 biến thể");
+
+        when(weightClassRepository.save(any(WeightClass.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        WeightClass updated = adminCatalogService.updateWeightClass(3, weightForm("4u", "80 – 84 g", 10));
+        assertThat(updated.getCode()).isEqualTo("4U");
+        assertThat(updated.getWeightRange()).isEqualTo("80 – 84 g");
+        assertThat(updated.getSortOrder()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("Xoá cân nặng: còn biến thể của sản phẩm chưa xoá dùng ⇒ chặn; không còn ⇒ xoá mềm")
+    void deleteWeightClass_blockedWhileInUse() {
+        WeightClass w2 = weight(1, "2U");
+        when(weightClassRepository.findByIdAndDeletedFalse(1)).thenReturn(Optional.of(w2));
+        when(productVariantRepository.countByWeightClassAndProductDeletedFalse("2U")).thenReturn(4L);
+        assertThatThrownBy(() -> adminCatalogService.deleteWeightClass(1))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("đang được 4 biến thể");
+        assertThat(w2.isDeleted()).isFalse();
+
+        when(productVariantRepository.countByWeightClassAndProductDeletedFalse("2U")).thenReturn(0L);
+        when(weightClassRepository.save(any(WeightClass.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        assertThat(adminCatalogService.deleteWeightClass(1).isDeleted()).isTrue();
+    }
+
+    private WeightClassForm weightForm(String code, String range, int sortOrder) {
+        WeightClassForm form = new WeightClassForm();
+        form.setCode(code);
+        form.setWeightRange(range);
+        form.setSortOrder(sortOrder);
+        return form;
+    }
+
+    private WeightClass weight(Integer id, String code) {
+        WeightClass weight = new WeightClass();
+        weight.setId(id);
+        weight.setCode(code);
+        return weight;
+    }
+
+    // ==================== HÃNG / LOẠI VỢT ====================
 
     @Test
     @DisplayName("Danh sách hãng: gắn đúng số sản phẩm đang dùng, hãng chưa dùng hiện 0")

@@ -2,7 +2,7 @@
    BadStore – FILE CSDL DUY NHẤT (bản gộp toàn bộ script SQL của dự án)
    ------------------------------------------------------------------------------------------
    Chạy MỘT LẦN trên SQL Server là có đủ schema + dữ liệu mẫu + dữ liệu demo:
-     PHẦN 1 – Tạo database BadminStore, 14 bảng, khoá ngoại, CHECK và INDEX
+     PHẦN 1 – Tạo database BadminStore, 15 bảng (gồm weight_classes), khoá ngoại, CHECK và INDEX
      PHẦN 2 – Dữ liệu nền: 6 hãng vợt và 3 lối chơi
      PHẦN 3 – 15 cây vợt đầu tiên (biến thể + ảnh SVG)
      PHẦN 4 – 5 cây vợt bổ sung, đủ 20 mẫu và 49 biến thể
@@ -20,14 +20,16 @@
      Nếu đổi mật khẩu trong cấu hình, xoá dòng admin trong bảng users rồi khởi động app để app tạo lại.
    - Khách demo dùng chung mật khẩu Demo@123.
    - Bảng product_reviews đã nằm trong PHẦN 1 nên không cần chạy BadStore_patch_kha.sql nữa.
-   - File này thay thế 5 file cũ: BadStore (1).sql, BadStore_patch_kha.sql,
+   - Bảng weight_classes (danh mục cân nặng 2U–5U, quản lý ở /admin/can-nang) cũng đã nằm trong PHẦN 1,
+     thay cho CHECK cố định cũ – không cần chạy patch_weight_classes.sql nữa.
+   - File này thay thế 6 file cũ: BadStore (1).sql, BadStore_patch_kha.sql, patch_weight_classes.sql,
      seed_san_pham.sql, seed_san_pham_bo_sung.sql và seed_demo_thuc_te.sql.
    ========================================================================================== */
 
 /* ==========================================================================================
-   PHẦN 1 – SCHEMA: DATABASE + 14 BẢNG
+   PHẦN 1 – SCHEMA: DATABASE + 15 BẢNG
    Thứ tự tạo bảng theo khoá ngoại: users -> user_addresses -> brands/categories -> products
-   -> product_variants -> product_images -> cart_items -> vouchers -> orders -> order_items
+   -> weight_classes -> product_variants -> product_images -> cart_items -> vouchers -> orders -> order_items
    -> payments -> order_status_histories -> product_reviews.
    ========================================================================================== */
 IF DB_ID('BadminStore') IS NULL
@@ -149,7 +151,30 @@ CREATE INDEX IX_products_brand    ON products(brand_id);
 CREATE INDEX IX_products_category ON products(category_id);
 GO
 
-/* Biến thể = màu x trọng lượng (2U-5U) x cỡ cán (G3-G6).
+/* Cân nặng (trọng lượng) vợt – quản lý ở /admin/can-nang. code là giá trị lưu ở product_variants.weight_class.
+   (Trước đây là CHECK cố định 2U-5U; nay là danh mục + khoá ngoại để admin thêm được mức mới.) */
+CREATE TABLE weight_classes (
+    id           INT IDENTITY(1,1) PRIMARY KEY,
+    code         VARCHAR(10)   NOT NULL,
+    weight_range NVARCHAR(50)  NULL,                 -- ví dụ: 85 – 89 g
+    description  NVARCHAR(500) NULL,
+    sort_order   INT           NOT NULL CONSTRAINT DF_weight_classes_sort    DEFAULT 0,
+    is_deleted   BIT           NOT NULL CONSTRAINT DF_weight_classes_deleted DEFAULT 0,
+    created_at   DATETIME2     NOT NULL CONSTRAINT DF_weight_classes_created DEFAULT SYSDATETIME(),
+    updated_at   DATETIME2     NOT NULL CONSTRAINT DF_weight_classes_updated DEFAULT SYSDATETIME(),
+    CONSTRAINT UQ_weight_classes_code UNIQUE (code),
+    CONSTRAINT CK_weight_classes_sort CHECK (sort_order >= 0),
+    CONSTRAINT CK_weight_classes_code CHECK (LEN(code) BETWEEN 1 AND 10)
+);
+GO
+INSERT INTO weight_classes (code, weight_range, description, sort_order) VALUES
+    ('2U', N'90 – 94 g', N'Nặng, đầm tay – hợp người chơi lực cổ tay khoẻ', 1),
+    ('3U', N'85 – 89 g', N'Phổ biến cho nam, cân bằng giữa lực đập và tốc độ', 2),
+    ('4U', N'80 – 84 g', N'Phổ biến nhất, dễ điều khiển, hợp đa số người chơi', 3),
+    ('5U', N'75 – 79 g', N'Rất nhẹ, xoay vợt nhanh – hợp phòng thủ, người mới', 4);
+GO
+
+/* Biến thể = màu x trọng lượng (danh mục weight_classes) x cỡ cán (G3-G6).
    Mỗi biến thể có thể có ảnh riêng (image_url) -> dùng cho giỏ hàng + snapshot đơn hàng. */
 CREATE TABLE product_variants (
     id             INT IDENTITY(1,1) PRIMARY KEY,
@@ -168,7 +193,7 @@ CREATE TABLE product_variants (
 
     CONSTRAINT FK_product_variants_product FOREIGN KEY (product_id) REFERENCES products(id),
     CONSTRAINT UQ_product_variant    UNIQUE (product_id, color, weight_class, grip_size),
-    CONSTRAINT CK_variants_weight    CHECK (weight_class IN ('2U','3U','4U','5U')),
+    CONSTRAINT FK_variants_weight    FOREIGN KEY (weight_class) REFERENCES weight_classes(code),
     CONSTRAINT CK_variants_grip      CHECK (grip_size IN ('G3','G4','G5','G6')),
     CONSTRAINT CK_variants_price     CHECK (price >= 0),
     CONSTRAINT CK_variants_original  CHECK (original_price IS NULL OR original_price >= price),
@@ -334,11 +359,12 @@ GO
 CREATE INDEX IX_order_items_variant ON order_items(product_variant_id);
 GO
 
-/* Thanh toán: COD, chuyển khoản (admin tự xác nhận đã nhận tiền), tiền mặt (đơn thủ công tại quầy) */
+/* Thanh toán: COD, chuyển khoản (admin tự xác nhận đã nhận tiền), tiền mặt (đơn thủ công tại quầy),
+   VNPAY (cổng VNPay – hệ thống tự ghi nhận PAID khi VNPay báo thành công, transaction_code = "VNP" + mã GD VNPay) */
 CREATE TABLE payments (
     id               INT IDENTITY(1,1) PRIMARY KEY,
     order_id         INT           NOT NULL UNIQUE,
-    payment_method   VARCHAR(30)   NOT NULL,         -- COD | BANK_TRANSFER | CASH
+    payment_method   VARCHAR(30)   NOT NULL,         -- COD | BANK_TRANSFER | CASH | VNPAY
     payment_status   VARCHAR(30)   NOT NULL CONSTRAINT DF_payments_status DEFAULT 'PENDING',
     amount           DECIMAL(18,0) NOT NULL,         -- = orders.total_amount (kiểm tra ở tầng ứng dụng)
     transaction_code VARCHAR(100)  NULL,             -- mã giao dịch ngân hàng (nếu có)
@@ -349,7 +375,7 @@ CREATE TABLE payments (
 
     CONSTRAINT FK_payments_orders       FOREIGN KEY (order_id)     REFERENCES orders(id),
     CONSTRAINT FK_payments_confirmed_by FOREIGN KEY (confirmed_by) REFERENCES users(id),
-    CONSTRAINT CK_payments_method CHECK (payment_method IN ('COD','BANK_TRANSFER','CASH')),
+    CONSTRAINT CK_payments_method CHECK (payment_method IN ('COD','BANK_TRANSFER','CASH','VNPAY')),
     CONSTRAINT CK_payments_status CHECK (payment_status IN ('PENDING','PAID','FAILED','REFUNDED')),
     CONSTRAINT CK_payments_amount CHECK (amount >= 0),
     CONSTRAINT CK_payments_paid   CHECK (payment_status <> 'PAID' OR paid_at IS NOT NULL)

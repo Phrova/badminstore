@@ -8,12 +8,14 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * Chi tiết/trạng thái vận đơn GHN (GET /v2/shipping-order/detail?order_code=...).
  * Giữ constructor 8 tham số để không phá các test/nơi tạo dữ liệu mock cũ.
+ * {@code total_fee} để kiểu Long: API detail thật của GHN KHÔNG trả trường này, mà Jackson 3
+ * báo lỗi khi trường kiểu nguyên thuỷ (long) bị thiếu ⇒ "Đồng bộ trạng thái GHN" hỏng.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record GhnOrderDetail(
         @JsonProperty("order_code") String orderCode,
         @JsonProperty("status") String status,
-        @JsonProperty("total_fee") long totalFee,
+        @JsonProperty("total_fee") Long totalFee,
         @JsonProperty("expected_delivery_time") String expectedDeliveryTime,
         @JsonProperty("to_name") String toName,
         @JsonProperty("to_phone") String toPhone,
