@@ -338,3 +338,49 @@ html body:has(.compare-table) .table-glass-wrap {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
 }
+
+/* =========================================================================
+   Round 5 — Icon header (so sánh / giỏ hàng / tài khoản): nút kính iOS.
+   Trước đây là <a class="nav-link"> trần, chữ xám trên navbar tối → vô hình.
+   Chọn bằng :has(> .bi) để CHỈ bắt link có icon, không đụng "Đăng nhập" (link chữ).
+   Cả 4 nút (kể cả giỏ hàng mobile) đều có .position-relative trong header.html.
+   ========================================================================= */
+html .navbar-bad .nav-link.position-relative,
+html .navbar-bad .nav-item.dropdown > .nav-link.dropdown-toggle {
+    padding: .45rem .7rem;
+    border: 1px solid;
+    border-color: var(--lg-edge-top) var(--lg-edge-side) var(--lg-edge-bottom) var(--lg-edge-side);
+    border-radius: 12px;
+    background-image: var(--lg-sheen), var(--lg-tint);
+    box-shadow: var(--lg-specular);
+    color: var(--bad-primary-text);
+    transition: background-color .16s var(--ios-ease), border-color .16s var(--ios-ease),
+                box-shadow .18s var(--ios-ease), color .16s var(--ios-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+    html .navbar-bad .nav-link.position-relative:hover,
+    html .navbar-bad .nav-item.dropdown > .nav-link.dropdown-toggle:hover {
+        border-color: var(--lg-tint-edge);
+        box-shadow: var(--lg-specular), var(--lg-depth);
+        color: var(--bad-primary-dark);
+    }
+}
+html .navbar-bad .nav-link.position-relative:focus-visible,
+html .navbar-bad .nav-item.dropdown > .nav-link.dropdown-toggle:focus-visible {
+    border-color: var(--lg-tint-edge);
+    box-shadow: var(--lg-specular), var(--lg-depth);
+}
+html[data-bs-theme="dark"] .navbar-bad .nav-link.position-relative,
+html[data-bs-theme="dark"] .navbar-bad .nav-item.dropdown > .nav-link.dropdown-toggle {
+    color: #c9efdb;
+}
+@media (hover: hover) and (pointer: fine) {
+    html[data-bs-theme="dark"] .navbar-bad .nav-link.position-relative:hover,
+    html[data-bs-theme="dark"] .navbar-bad .nav-item.dropdown > .nav-link.dropdown-toggle:hover {
+        color: #eafff3;
+    }
+}
+/* Badge đếm phải nổi trên viền kính, không bị viền cắt */
+html .navbar-bad .nav-link.position-relative .cart-badge {
+    box-shadow: 0 0 0 2px var(--bad-surface);
+}

@@ -3096,6 +3096,10 @@ html[data-bs-theme="dark"] .filter-chip { background: rgba(var(--bs-primary-rgb)
 html[data-bs-theme="dark"] .catalog-pager .page-link.page-step { background: var(--bad-surface); }
 html[data-bs-theme="dark"] .pos-result-out { border-color: #4a5a52; }
 html[data-bs-theme="dark"] .pos-line-error { background: rgba(248, 113, 113, .12); }
+/* §7 hard-code #374151 (xám đậm) cho nav-link → chìm trên navbar tối (§1 shop-glass
+   phủ --lg-surface nền gần đen). Đo được ~1.45:1. Đổi sang chữ sáng, hết vô hình. */
+html[data-bs-theme="dark"] .navbar-bad .nav-link { color: #dfe9e2; }
+html[data-bs-theme="dark"] .navbar-bad .navbar-toggler { border-color: rgba(255, 255, 255, .28); }
 /* Khung ảnh sản phẩm GIỮ nền trắng: ảnh vợt là SVG nền trong, khung trắng
    giúp ảnh rõ trên nền tối (cùng lý do .hero-media-frame không đổi). */
 

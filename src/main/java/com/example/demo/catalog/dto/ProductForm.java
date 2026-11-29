@@ -53,7 +53,10 @@ public class ProductForm {
 
     private ShaftFlexibility shaftFlexibility;
 
-    @DecimalMin(value = "0", message = "Mức căng tối đa không được âm.")
+    /* inclusive = false: 0 kg là vô lý (vợt không căng được sợi nào) và bị chặn ở CSDL.
+       Trước đây @DecimalMin mặc định inclusive = true nên 0 lọt qua cả HTML lẫn Bean
+       Validation, xuống tới DB mới lỗi → thông báo chung chung, không rõ lý do. */
+    @DecimalMin(value = "0", inclusive = false, message = "Mức căng tối đa phải lớn hơn 0.")
     @DecimalMax(value = "40", message = "Mức căng tối đa không hợp lệ (tối đa 40 kg).")
     private BigDecimal maxTensionKg;
 
