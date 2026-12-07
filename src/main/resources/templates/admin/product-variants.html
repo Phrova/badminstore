@@ -87,13 +87,26 @@
             </div>
         </form>
 
+           <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom" data-variant-tools hidden>
+            <label class="visually-hidden" for="variantSearch">Tìm biến thể theo SKU, màu, trọng lượng, cỡ cán</label>
+            <input class="form-control form-control-sm variant-filter-input" id="variantSearch"
+                   type="search" autocomplete="off" placeholder="Lọc nhanh: SKU, màu, 3U, G5…">
+            <button class="btn btn-sm btn-outline-primary" type="button" data-variant-pick-all>
+                <i class="bi bi-check2-all" aria-hidden="true"></i> Chọn tất cả
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-variant-clear>
+                <i class="bi bi-x-lg" aria-hidden="true"></i> Bỏ chọn
+            </button>
+            <span class="small fw-semibold ms-auto" data-variant-count aria-live="polite">Đã chọn 0/0</span>
+        </div>
+
         <div class="table-responsive table-scroll">
-            <table class="table table-hover align-middle mb-0 table-sticky">
+                     <table class="table table-hover align-middle mb-0 table-sticky" data-variant-table>
                 <thead>
                 <tr>
                     <th scope="col" class="text-center">
-                        <input class="form-check-input" type="checkbox" id="bulkCheckAll"
-                               aria-label="Chọn tất cả biến thể để cập nhật giá">
+                                         <input class="form-check-input" type="checkbox" id="variantCheckAll"
+                               aria-label="Chọn tất cả biến thể đang hiện trên trang này">
                     </th>
                     <th scope="col" class="col-thumb">Ảnh</th>
                     <th scope="col">SKU</th>
@@ -108,7 +121,8 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:each="variant : ${variants}">
+                             <tr th:each="variant : ${variants}" data-variant-row
+                    th:attr="data-search=${variant.sku + ' ' + variant.color + ' ' + variant.weightClass + ' ' + variant.gripSize + ' ' + (variant.status.name() == 'ACTIVE' ? 'Đang bán' : 'Ngừng bán')}">
                     <td class="text-center">
                         <input class="form-check-input" type="checkbox" form="bulkPriceForm" name="variantIds"
                                th:value="${variant.id}" th:aria-label="${'Chọn biến thể ' + variant.sku}">
@@ -174,12 +188,27 @@
                         </div>
                     </td>
                 </tr>
-                <tr th:if="${variants.isEmpty()}">
+                           <tr th:if="${variants.isEmpty()}">
                     <td colspan="11" class="p-0"
                         th:insert="~{fragments/common :: emptyState('bi-boxes', 'Sản phẩm chưa có biến thể nào – khách sẽ thấy “Liên hệ”, hãy thêm biến thể để mở bán.')}"></td>
                 </tr>
+                <tr data-variant-empty hidden>
+                    <td colspan="11" class="text-center text-muted py-4">
+                        Không có biến thể nào khớp bộ lọc.
+                    </td>
+                </tr>
                 </tbody>
             </table>
+        </div>
+
+        <div class="vg-pager" data-variant-pager hidden>
+            <span class="vg-page-label" data-variant-page-label>Trang 1/1</span>
+            <button type="button" data-variant-prev aria-label="Trang trước">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" data-variant-next aria-label="Trang sau">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
         </div>
     </div>
 
@@ -253,6 +282,156 @@
     </div>
 
 </div>
+
+<script>
+/* Bảng biến thể: lọc tức thời + phân trang + chọn bằng cả dòng.
+   Ẩn dòng bằng .hidden, KHÔNG remove khỏi DOM: ô tích gắn vào #bulkPriceForm
+   bằng thuộc tính form="...", remove dòng là mất lựa chọn khi bấm cập nhật giá. */
+(function () {
+    'use strict';
+    var PAGE = 10;
+    var table = document.querySelector('[data-variant-table]');
+    if (!table || !table.tBodies[0]) { return; }
+    var tbody = table.tBodies[0];
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr[data-variant-row]'));
+    var emptyFilter = tbody.querySelector('[data-variant-empty]');
+    var tools = document.querySelector('[data-variant-tools]');
+    var search = document.getElementById('variantSearch');
+    var checkAll = document.getElementById('variantCheckAll');
+    var pickAll = document.querySelector('[data-variant-pick-all]');
+    var clearAll = document.querySelector('[data-variant-clear]');
+    var counter = document.querySelector('[data-variant-count]');
+    var pager = document.querySelector('[data-variant-pager]');
+    var pageLabel = document.querySelector('[data-variant-page-label]');
+    var prev = document.querySelector('[data-variant-prev]');
+    var next = document.querySelector('[data-variant-next]');
+    var bulkForm = document.getElementById('bulkPriceForm');
+    var submitBtn = bulkForm ? bulkForm.querySelector('button[type="submit"]') : null;
+    var page = 1, keyword = '', shown = [];
+
+    function fold(s) {
+        return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd').replace(/Đ/g, 'D').trim().replace(/\s+/g, ' ').toLowerCase();
+    }
+    function box(row) { return row.querySelector('input[name="variantIds"]'); }
+    function picked() { return rows.filter(function (r) { var b = box(r); return b && b.checked; }); }
+    function toast(kind, msg) {
+        if (typeof window.badToast === 'function') { window.badToast(kind, msg); }
+        else if (typeof window.toast === 'function') { window.toast(msg, kind); }
+    }
+    function matched() {
+        if (!keyword) { return rows; }
+        return rows.filter(function (r) {
+            return fold(r.getAttribute('data-search')).indexOf(keyword) !== -1;
+        });
+    }
+
+    function syncSelection() {
+        var list = matched(), got = picked();
+        var hiddenPicked = got.filter(function (r) { return list.indexOf(r) === -1; }).length;
+        rows.forEach(function (r) {
+            var b = box(r);
+            r.classList.toggle('variant-selected', !!(b && b.checked));
+        });
+        var visChecked = shown.filter(function (r) { var b = box(r); return b && b.checked; }).length;
+        if (checkAll) {
+            checkAll.disabled = shown.length === 0;
+            checkAll.checked = shown.length > 0 && visChecked === shown.length;
+            checkAll.indeterminate = visChecked > 0 && visChecked < shown.length;
+        }
+        if (counter) {
+            /* Đếm TẤT CẢ ô đã tích, không chỉ trang đang xem — phân trang có thể
+               giấu dòng đã chọn, phải nói rõ để không giảm giá nhầm biến thể. */
+            counter.textContent = 'Đã chọn ' + got.length + '/' + rows.length
+                + (hiddenPicked ? ' · ' + hiddenPicked + ' dòng đang bị lọc ẩn' : '');
+            counter.classList.toggle('text-warning', hiddenPicked > 0);
+        }
+        if (pickAll) { pickAll.disabled = list.length === 0; }
+        if (clearAll) { clearAll.disabled = got.length === 0; }
+        if (submitBtn) { submitBtn.disabled = got.length === 0; }
+    }
+
+    function apply() {
+        var list = matched();
+        var pages = Math.max(1, Math.ceil(list.length / PAGE));
+        if (page > pages) { page = pages; }
+        if (page < 1) { page = 1; }
+        var start = (page - 1) * PAGE;
+        rows.forEach(function (r) { r.hidden = true; });
+        shown = list.slice(start, start + PAGE);
+        shown.forEach(function (r) { r.hidden = false; });
+        if (emptyFilter) { emptyFilter.hidden = list.length !== 0 || rows.length === 0; }
+        if (pager) { pager.hidden = list.length <= PAGE; }
+        if (pageLabel) { pageLabel.textContent = 'Trang ' + page + '/' + pages + ' · ' + list.length + ' biến thể'; }
+        if (prev) { prev.disabled = page <= 1; }
+        if (next) { next.disabled = page >= pages; }
+        syncSelection();
+    }
+
+    if (search) {
+        search.addEventListener('input', function () {
+            keyword = fold(search.value);
+            page = 1;
+            apply();
+        });
+        search.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { search.value = ''; keyword = ''; page = 1; apply(); }
+        });
+    }
+    if (checkAll) {
+        checkAll.addEventListener('change', function () {
+            shown.forEach(function (r) { var b = box(r); if (b) { b.checked = checkAll.checked; } });
+            syncSelection();
+        });
+    }
+    if (pickAll) {
+        pickAll.addEventListener('click', function () {
+            var list = matched();
+            list.forEach(function (r) { var b = box(r); if (b) { b.checked = true; } });
+            syncSelection();
+            toast('success', 'Đã chọn ' + list.length + ' biến thể khớp bộ lọc.');
+        });
+    }
+    if (clearAll) {
+        clearAll.addEventListener('click', function () {
+            rows.forEach(function (r) { var b = box(r); if (b) { b.checked = false; } });
+            syncSelection();
+        });
+    }
+    if (prev) { prev.addEventListener('click', function () { page--; apply(); }); }
+    if (next) { next.addEventListener('click', function () { page++; apply(); }); }
+
+    tbody.addEventListener('change', function (e) {
+        if (e.target.matches('input[name="variantIds"]')) { syncSelection(); }
+    });
+    /* Bấm thân dòng để tích. KHÔNG cướp click của link/nút/form trong cột Thao tác. */
+    tbody.addEventListener('click', function (e) {
+        if (e.target.closest('a, button, input, label, form, select, textarea')) { return; }
+        var row = e.target.closest('tr[data-variant-row]');
+        if (!row) { return; }
+        var b = box(row);
+        if (!b) { return; }
+        b.checked = !b.checked;
+        syncSelection();
+    });
+
+    /* Chặn ở pha CAPTURE: chạy TRƯỚC hộp xác nhận của main.js và trước app.js,
+       nên không còn cảnh bấm xác nhận rồi mới nhận lỗi server "chưa tích biến thể". */
+    if (bulkForm) {
+        document.addEventListener('submit', function (e) {
+            if (e.target !== bulkForm) { return; }
+            if (picked().length === 0) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                toast('warning', 'Hãy tích chọn ít nhất một biến thể để cập nhật giá.');
+            }
+        }, true);
+    }
+
+    if (tools) { tools.hidden = rows.length === 0; }
+    apply();
+})();
+</script>
 </th:block>
 
 </body>

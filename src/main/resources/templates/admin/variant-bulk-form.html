@@ -497,7 +497,14 @@
                         field(tr, 'price').value.trim() === '' && field(tr, 'originalPrice').value.trim() === '' &&
                         field(tr, 'weightClass').value === '' && field(tr, 'gripSize').value === '' &&
                         field(tr, 'imageUrl').value.trim() === '' && !(f.files && f.files.length);
-                    if (untouched) { tr.remove(); return false; }
+                                   if (untouched) { tr.remove(); return false; }
+                    /* Hàng không có ảnh: gỡ 2 ô ảnh khỏi DOM trước khi gửi.
+                       Tomcat đếm MỌI part kể cả ô trống, nên bớt part nào tốt part đó.
+                       An toàn: thiếu tham số thì server bind null = dùng ảnh sản phẩm. */
+                    if (f && !f.files.length && field(tr, 'imageUrl').value.trim() === '') {
+                        f.remove();
+                        field(tr, 'imageUrl').remove();
+                    }
                     return true;
                 });
                 reindex();

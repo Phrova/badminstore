@@ -736,3 +736,13 @@ html .pos-receipt .pos-receipt-meta tr:last-child td:last-child .status-pill {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* =========================================================================
+   Round 10 — Bảng biến thể: bấm CẢ DÒNG để tích chọn (trước đây chỉ bấm được
+   ô vuông nhỏ), dòng đã chọn nhuộm xanh + vạch trái để biết đang chọn gì.
+   ========================================================================= */
+.variant-filter-input { width: 16rem; max-width: 100%; }
+html .vglass tr[data-variant-row] { cursor: pointer; }
+html .vglass tr[data-variant-row].variant-selected > td { background: var(--vg-chip); }
+html .vglass tr[data-variant-row].variant-selected > td:first-child {
+    box-shadow: inset 3px 0 0 var(--vg-green-text);
+}
