@@ -714,3 +714,25 @@ html .pos-receipt .pos-receipt-meta tr:last-child td:last-child .status-pill {
 @media print {
     html .pos-receipt .pos-receipt-meta tr:last-child td:last-child { display: table-cell; }
 }
+/* =========================================================================
+   Round 9 — Tên tài khoản ở topbar: pill kính cùng họ với các nút bên cạnh.
+   KHÔNG hover nâng: đây là nhãn thông tin, không bấm được.
+   ========================================================================= */
+.admin-topbar span:has(> .bi-person-circle) {
+    min-width: 0;
+    padding: .35rem .85rem;
+    border: 1px solid var(--vg-border);
+    border-radius: 999px;
+    background: var(--vg-chip);
+    box-shadow: var(--vg-btn-specular);
+    color: var(--vg-text) !important;
+}
+.admin-topbar span:has(> .bi-person-circle) > .bi-person-circle {
+    flex: 0 0 auto;
+    color: var(--vg-green-text);
+}
+.admin-topbar span:has(> .bi-person-circle) > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

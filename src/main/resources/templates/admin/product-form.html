@@ -110,7 +110,7 @@
                     <div class="card-body row g-3">
                         <div class="col-sm-6">
                             <label class="form-label" for="lengthMm">Chiều dài (mm)</label>
-                            <input class="form-control" id="lengthMm" th:field="*{lengthMm}" type="number"
+                                                     <input class="form-control" id="lengthMm" th:field="*{lengthMm}" type="number" data-quick="length"
                                    th:classappend="${#fields.hasErrors('lengthMm')} ? 'is-invalid'" th:aria-invalid="${#fields.hasErrors('lengthMm')}"
                                    min="1" max="1000" placeholder="675">
                             <div class="invalid-feedback" th:if="${#fields.hasErrors('lengthMm')}"
@@ -118,7 +118,7 @@
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" for="balancePointMm">Điểm cân bằng (mm)</label>
-                            <input class="form-control" id="balancePointMm" th:field="*{balancePointMm}" type="number"
+                                            <input class="form-control" id="balancePointMm" th:field="*{balancePointMm}" type="number" data-quick="balance"
                                    th:classappend="${#fields.hasErrors('balancePointMm')} ? 'is-invalid'" th:aria-invalid="${#fields.hasErrors('balancePointMm')}"
                                    min="1" max="1000" placeholder="305">
                             <div class="invalid-feedback" th:if="${#fields.hasErrors('balancePointMm')}"
@@ -144,20 +144,20 @@
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" for="maxTensionKg">Căng tối đa (kg)</label>
-                            <input class="form-control" id="maxTensionKg" th:field="*{maxTensionKg}" type="number"
+                                                      <input class="form-control" id="maxTensionKg" th:field="*{maxTensionKg}" type="number" data-quick="tension"
                                    th:classappend="${#fields.hasErrors('maxTensionKg')} ? 'is-invalid'" th:aria-invalid="${#fields.hasErrors('maxTensionKg')}"
-                                                                   min="0.1" max="40" step="any" placeholder="28.0">
+                                                                                                   min="0.1" max="40" step="any" placeholder="11.0">
                             <div class="invalid-feedback" th:if="${#fields.hasErrors('maxTensionKg')}"
                                  th:errors="*{maxTensionKg}">Mức căng không hợp lệ</div>
                         </div>
                         <div class="col-sm-6">  
                             <label class="form-label" for="frameMaterial">Chất liệu khung</label>
-                            <input class="form-control" id="frameMaterial" th:field="*{frameMaterial}" maxlength="150"
+                                                 <input class="form-control" id="frameMaterial" th:field="*{frameMaterial}" maxlength="150" data-quick="frame"
                                    placeholder="Graphite + Namd">
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="shaftMaterial">Chất liệu thân vợt</label>
-                            <input class="form-control" id="shaftMaterial" th:field="*{shaftMaterial}" maxlength="150"
+                                                      <input class="form-control" id="shaftMaterial" th:field="*{shaftMaterial}" maxlength="150" data-quick="shaft"
                                    placeholder="Graphite siêu bền">
                         </div>
                     </div>

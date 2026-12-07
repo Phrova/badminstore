@@ -4251,3 +4251,128 @@ body .swal2-popup.bad-confirm {
     transition: none;
 }
 
+/* =========================================================================
+   41. Ô nhập gốc của trình duyệt: danh sách xổ xuống (popup <option>) do HỆ
+   ĐIỀU HÀNH vẽ, không phải CSS trang. colour-scheme đặt trên CHÍNH ô nhập
+   (không chỉ <html>) mới khiến trình duyệt vẽ popup tông tối. Thiếu nó thì
+   mọi <select> trong khu quản trị mở ra nền trắng chữ đen, lệch hẳn theme.
+   Đồng thời tô nền/chữ cho <option> bằng token để Firefox/Chrome cũ cũng đúng.
+   ========================================================================= */
+.form-control,
+.form-select,
+.vglass .form-control,
+.vglass .form-select {
+    color-scheme: light dark;
+}
+/* KHÔNG dùng shorthand `background` ở đây: Bootstrap vẽ mũi tên select bằng
+   background-image, ghi đè shorthand sẽ xoá mất mũi tên. */
+.form-select option,
+.form-select optgroup,
+.vglass .form-select option,
+.vglass .form-select optgroup {
+    background-color: var(--bad-surface);
+    color: var(--bs-body-color);
+}
+.form-select option:checked,
+.vglass .form-select option:checked {
+    background-color: var(--bs-primary-bg-subtle);
+    color: var(--bad-primary-text);
+}
+
+/* =========================================================================
+   42. Dropdown kính thật (appearance: base-select).
+   Trước đây popup <option> do HỆ ĐIỀU HÀNH vẽ nên CSS không chạm được:
+   chỉ đổi được màu, không bo góc/nền kính. base-select biến picker thành
+   popover top-layer thật → bo góc + kính + hover như .vg-quick.
+   Chrome/Edge 135+, Safari 27+. Firefox chưa có → tự rơi về select cổ điển
+   (mục 41 vẫn tô màu cho bản dự phòng đó). Không cần sửa HTML/JS.
+   ========================================================================= */
+@supports (appearance: base-select) {
+
+    /* 1. Opt-in BẮT BUỘC trên cả select và picker, thiếu một trong hai là không chạy. */
+    .form-select,
+    .form-select::picker(select) {
+        appearance: base-select;
+    }
+
+    /* 2. Ô đóng PHẢI là flex HÀNG NGANG. Bootstrap đặt display:block cho
+          .form-select; với base-select thì chữ và ::picker-icon xếp DỌC thành
+          2 dòng → ô cao gấp đôi, vỡ hàng lọc. Đây là dòng sửa lỗi đó.
+          Bỏ mũi tên vẽ bằng background-image, dùng ::picker-icon thật. */
+    .form-select {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        min-width: 0;
+        background-image: none;
+        padding-right: .85rem;
+    }
+    .form-select-sm {
+        padding-right: .65rem;
+    }
+    /* Khi trình duyệt expose <selectedcontent>: cho chữ co lại + cắt "…"
+          thay vì đẩy mũi tên ra khỏi ô. */
+    .form-select selectedcontent {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .form-select::picker-icon {
+        flex: 0 0 auto;
+        margin-left: auto;
+        color: var(--bad-primary-text);
+        transition: rotate .2s var(--bad-ease-out);
+    }
+    .form-select:open::picker-icon {
+        rotate: 180deg;
+    }
+
+    /* 3. Picker: cùng họ kính với .vg-quick / .glass-panel.
+          background-color đặc làm lớp đáy để chữ luôn đọc được khi nổi trên nội dung. */
+    .form-select::picker(select) {
+        padding: .35rem;
+        border: 1px solid;
+        border-color: var(--lg-edge-top) var(--lg-edge-side) var(--lg-edge-bottom) var(--lg-edge-side);
+        border-radius: 14px;
+        background-color: var(--bad-surface);
+        background-image: var(--lg-sheen), var(--lg-surface);
+        box-shadow: var(--lg-specular), var(--lg-depth);
+        opacity: 0;
+        transition: opacity .18s var(--bad-ease-out),
+                    display .18s allow-discrete,
+                    overlay .18s allow-discrete;
+    }
+    .form-select:open::picker(select) {
+        opacity: 1;
+    }
+      @starting-style {
+        .form-select:open::picker(select) { opacity: 0; }
+    }
+
+    /* 4. Từng dòng: bo góc, hover nhuộm xanh, dòng đang chọn đậm + dấu tích bên phải. */
+    .form-select option {
+        padding: .5rem .7rem;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--bs-body-color);
+        font-weight: 500;
+        transition: background-color .14s var(--bad-ease-out), color .14s var(--bad-ease-out);
+    }
+    .form-select option:hover,
+    .form-select option:focus {
+        background: rgba(var(--bs-primary-rgb), .14);
+        color: var(--bad-primary-text);
+    }
+    .form-select option:checked {
+        background: var(--bs-primary-bg-subtle);
+        color: var(--bad-primary-text);
+        font-weight: 700;
+    }
+    .form-select option::checkmark {
+        order: 1;
+        margin-left: auto;
+        color: var(--bad-primary-text);
+    }
+}   
