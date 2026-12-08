@@ -10,6 +10,9 @@ import com.example.demo.user.service.AddressService;
 import com.example.demo.checkout.service.CheckoutService;
 import com.example.demo.auth.service.CustomUserDetails;
 import com.example.demo.shipping.service.GhnAddressService;
+import com.example.demo.payment.controller.VnpayController;
+import com.example.demo.payment.service.VnpayService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -32,10 +35,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/thanh-toan")
 @RequiredArgsConstructor
 public class CheckoutController {
-
-    /** Đơn online chỉ dùng 2 phương thức này (CASH dành cho đơn admin tạo tại quầy). */
-    private static final List<PaymentMethod> ONLINE_PAYMENT_METHODS =
-            List.of(PaymentMethod.COD, PaymentMethod.BANK_TRANSFER);
 
     private final CheckoutService checkoutService;
     private final AddressService addressService;
@@ -62,7 +61,7 @@ public class CheckoutController {
 
         model.addAttribute("summary", summary);
         model.addAttribute("addresses", addressService.list(userId));
-        model.addAttribute("paymentMethods", ONLINE_PAYMENT_METHODS);
+        model.addAttribute("paymentMethods", onlinePaymentMethods());
         prepareGhnModel(model, summary);
 
         if (!model.containsAttribute("form")) {
@@ -83,19 +82,30 @@ public class CheckoutController {
                              @Valid @ModelAttribute("form") CheckoutForm form,
                              BindingResult bindingResult,
                              Model model,
+                             HttpServletRequest request,
                              RedirectAttributes redirectAttributes) {
+        if (PaymentMethod.VNPAY.name().equalsIgnoreCase(form.getPaymentMethod()) && !vnpayService.isAvailable()) {
+            bindingResult.rejectValue("paymentMethod", "vnpay.unavailable",
+                    "Cổng VNPay chưa sẵn sàng, bạn chọn phương thức khác giúp mình nhé.");
+        }
         if (bindingResult.hasErrors()) {
             // Chưa ghi CSDL: hiển thị lại trang kèm lỗi từng ô.
             Integer userId = currentUser.getUserId();
             CheckoutSummary summary = checkoutService.preview(userId, form.getVoucherCode(), form.getAddressId());
             model.addAttribute("summary", summary);
             model.addAttribute("addresses", addressService.list(userId));
-            model.addAttribute("paymentMethods", ONLINE_PAYMENT_METHODS);
+            model.addAttribute("paymentMethods", onlinePaymentMethods());
             prepareGhnModel(model, summary);
             return "shop/checkout";
         }
 
         Order order = checkoutService.placeOrder(currentUser.getUserId(), form);
+        if (PaymentMethod.VNPAY.name().equalsIgnoreCase(form.getPaymentMethod())) {
+            // Đơn đã lưu (PENDING, payment chờ thanh toán) ⇒ chuyển khách sang cổng VNPay.
+            // Khách huỷ/lỗi ở VNPay thì đơn vẫn còn, trả lại bằng nút "Thanh toán lại qua VNPay".
+            return "redirect:" + vnpayService.buildPaymentUrl(order,
+                    VnpayController.clientIp(request), VnpayController.returnUrl(request));
+        }
         redirectAttributes.addFlashAttribute("successMessage",
                 "Đặt hàng thành công! Mã đơn hàng của bạn là " + order.getOrderCode() + ".");
         return "redirect:/don-hang/" + order.getId();

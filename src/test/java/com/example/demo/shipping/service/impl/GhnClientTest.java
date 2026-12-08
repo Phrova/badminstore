@@ -240,12 +240,17 @@ class GhnClientTest {
                 .andExpect(jsonPath("$.is_new_to_address").value(true))
                 .andRespond(withSuccess("""
                         {"code":200,"message":"Success",
-                         "data":{"total_fee":25000,"expected_delivery_time":"2026-11-08T10:00:00Z"}}
+                         "data":{"order_code":"","sort_code":"0-000-0-00","trans_type":"truck",
+                                 "fee":{"main_service":25000,"insurance":0,"cod_fee":0,"station_do":0,
+                                        "station_pu":0,"return":0,"r2s":0,"coupon":0},
+                                 "total_fee":25000,"expected_delivery_time":"2026-11-08T10:00:00Z"}}
                         """, MediaType.APPLICATION_JSON));
 
+        // Khối "fee" của preview KHÔNG có "total" – trước đây map nhầm sang GhnFee ⇒ lỗi đọc JSON.
         GhnOrderResult result = client.previewFee(request);
 
         assertThat(result.totalFee()).isEqualTo(25000);
+        assertThat(result.fee().mainService()).isEqualTo(25000L);
         assertThat(result.expectedDeliveryTime()).isEqualTo("2026-11-08T10:00:00Z");
         server.verify();
     }
@@ -260,7 +265,10 @@ class GhnClientTest {
                 .andExpect(jsonPath("$.payment_type_id").value(2))
                 .andRespond(withSuccess("""
                         {"code":200,"message":"Success",
-                         "data":{"order_code":"GHN999888","total_fee":34500}}
+                         "data":{"order_code":"GHN999888","sort_code":"1-000-0-00","trans_type":"truck",
+                                 "fee":{"main_service":30000,"insurance":4500,"cod_fee":0,"station_do":0,
+                                        "station_pu":0,"return":0,"r2s":0,"coupon":0},
+                                 "total_fee":34500}}
                         """, MediaType.APPLICATION_JSON));
 
         GhnCreateOrderRequest request = new GhnCreateOrderRequest();
@@ -298,6 +306,32 @@ class GhnClientTest {
         assertThat(detail.statusEnum()).isEqualTo(GhnStatus.DELIVERED);
         assertThat(detail.statusLabel()).isEqualTo("Đã giao hàng");
         assertThat(detail.clientOrderCode()).isEqualTo("BS261016000001");
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("Chi tiết vận đơn đúng dạng GHN thật (không có total_fee, nhiều trường lồng nhau) vẫn đọc được")
+    void orderDetail_realResponseWithoutTotalFee() {
+        server.expect(requestTo("http://ghn.test/v2/shipping-order/detail?order_code=LY9KFF"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"code":200,"message":"Success",
+                         "data":{"shop_id":236670,"client_id":2546099,"order_code":"LY9KFF",
+                                 "client_order_code":"BS261125180502158","status":"ready_to_pick",
+                                 "to_name":"Khach Thu GHN","to_phone":"0934000111",
+                                 "to_address":"26, Phường Vàng Danh, Quảng Ninh","to_ward_code":"170301",
+                                 "to_district_id":1686,"cod_amount":4490000,"sort_code":"0-000-0-00",
+                                 "to_location":{"lat":21.06,"long":106.79,"wardcode":"170301"},
+                                 "items":[{"name":"Vợt","quantity":1,"status":"ready_to_pick"}],
+                                 "leadtime":"2026-11-28T16:59:59Z","log":[]}}
+                        """, MediaType.APPLICATION_JSON));
+
+        GhnOrderDetail detail = client.orderDetail("LY9KFF");
+
+        assertThat(detail.orderCode()).isEqualTo("LY9KFF");
+        assertThat(detail.statusEnum()).isEqualTo(GhnStatus.READY_TO_PICK);
+        assertThat(detail.totalFee()).isNull();
+        assertThat(detail.codAmount()).isEqualTo(4490000L);
         server.verify();
     }
 

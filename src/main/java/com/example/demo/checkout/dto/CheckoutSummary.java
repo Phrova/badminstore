@@ -60,6 +60,11 @@ public record CheckoutSummary(CartView cart,
         return shippingFee != null && shippingFee.signum() == 0;
     }
 
+    /** false = GHN chưa tính được phí cho địa chỉ đang chọn (địa chỉ thiếu mã GHN / GHN lỗi) ⇒ chưa đặt được. */
+    public boolean isShippingFeeAvailable() {
+        return shippingFee != null;
+    }
+
     public BigDecimal getDiscountAmount() {
         return voucher == null ? BigDecimal.ZERO : voucher.discountAmount();
     }

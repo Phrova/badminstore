@@ -239,6 +239,18 @@
                         <th:block th:if="${paymentQr != null}">
                             <div th:replace="~{fragments/payment-qr :: qr(${paymentQr})}"></div>
                         </th:block>
+                        <!-- VNPay: đơn còn chờ xác nhận mà chưa trả xong (huỷ giữa chừng / lỗi thẻ) ⇒ cho thanh toán lại -->
+                        <form class="mt-3" method="post"
+                              th:if="${detail.paymentMethod != null and detail.paymentMethod.name() == 'VNPAY'
+                                     and detail.paymentStatus.name() != 'PAID' and detail.order.orderStatus.name() == 'PENDING'}"
+                              th:action="@{/don-hang/{id}/thanh-toan-vnpay(id=${detail.order.id})}">
+                            <p class="small text-muted mb-2" th:if="${detail.paymentStatus.name() == 'FAILED'}">
+                                Lần thanh toán VNPay trước chưa thành công.
+                            </p>
+                            <button class="btn btn-primary w-100" type="submit">
+                                <i class="bi bi-credit-card-2-front" aria-hidden="true"></i> Thanh toán lại qua VNPay
+                            </button>
+                        </form>
                     </div>
                 </div>
 

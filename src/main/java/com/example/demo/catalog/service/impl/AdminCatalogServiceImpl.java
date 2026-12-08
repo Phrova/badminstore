@@ -5,20 +5,27 @@ import com.example.demo.catalog.dto.BrandRow;
 import com.example.demo.catalog.dto.CatalogUsageRow;
 import com.example.demo.catalog.dto.CategoryForm;
 import com.example.demo.catalog.dto.CategoryRow;
+import com.example.demo.catalog.dto.WeightClassForm;
+import com.example.demo.catalog.dto.WeightClassRow;
 import com.example.demo.catalog.entity.Brand;
 import com.example.demo.catalog.entity.Category;
+import com.example.demo.catalog.entity.WeightClass;
 import com.example.demo.common.exception.BusinessException;
 import com.example.demo.common.exception.NotFoundException;
 import com.example.demo.catalog.repository.BrandRepository;
 import com.example.demo.catalog.repository.CategoryRepository;
 import com.example.demo.catalog.repository.ProductRepository;
+import com.example.demo.catalog.repository.ProductVariantRepository;
+import com.example.demo.catalog.repository.WeightClassRepository;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 import com.example.demo.catalog.service.AdminCatalogService;
 import com.example.demo.catalog.service.FileStorageService;
 
@@ -39,6 +46,8 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final FileStorageService fileStorageService;
+    private final WeightClassRepository weightClassRepository;
+    private final ProductVariantRepository productVariantRepository;
 
     // ==================== HÃNG SẢN XUẤT ====================
 
@@ -178,7 +187,99 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         return categoryRepository.save(category);
     }
 
+    // ==================== CÂN NẶNG VỢT ====================
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WeightClassRow> searchWeightClasses(String keyword) {
+        Map<String, Long> usage = new HashMap<>();
+        for (Object[] row : productVariantRepository.countLiveVariantsByWeightClass()) {
+            usage.put((String) row[0], ((Number) row[1]).longValue());
+        }
+        return weightClassRepository.search(normalizeKeyword(keyword)).stream()
+                .map(weight -> new WeightClassRow(weight, usage.getOrDefault(weight.getCode(), 0L)))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public WeightClass requireWeightClass(Integer id) {
+        return weightClassRepository.findByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy cân nặng cần xử lý."));
+    }
+
+    @Override
+    @Transactional
+    public WeightClass createWeightClass(WeightClassForm form) {
+        String code = requireWeightCode(form.getCode());
+        WeightClass weight = weightClassRepository.findByCode(code).orElse(null);
+        if (weight != null && !weight.isDeleted()) {
+            throw new BusinessException("Cân nặng \"" + code + "\" đã tồn tại, bạn đặt mã khác nhé.");
+        }
+        if (weight == null) {
+            weight = new WeightClass();
+            weight.setCode(code);
+        }
+        // Mã là UNIQUE toàn bảng (đích của khoá ngoại) ⇒ mã từng xoá mềm thì khôi phục lại bản ghi cũ
+        weight.setDeleted(false);
+        applyWeightClassForm(weight, form);
+        return weightClassRepository.save(weight);
+    }
+
+    @Override
+    @Transactional
+    public WeightClass updateWeightClass(Integer id, WeightClassForm form) {
+        WeightClass weight = requireWeightClass(id);
+        String code = requireWeightCode(form.getCode());
+        if (!code.equals(weight.getCode())) {
+            long usedBy = productVariantRepository.countByWeightClass(weight.getCode());
+            if (usedBy > 0) {
+                throw new BusinessException("Mã \"" + weight.getCode() + "\" đang được " + usedBy
+                        + " biến thể sử dụng nên không đổi mã được. Bạn chỉ có thể sửa khoảng trọng lượng, "
+                        + "mô tả và thứ tự hiển thị.");
+            }
+            if (weightClassRepository.findByCode(code).isPresent()) {
+                throw new BusinessException("Mã cân nặng \"" + code + "\" đã được dùng (kể cả bản đã xoá), "
+                        + "bạn đặt mã khác nhé.");
+            }
+            weight.setCode(code);
+        }
+        applyWeightClassForm(weight, form);
+        return weightClassRepository.save(weight);
+    }
+
+    @Override
+    @Transactional
+    public WeightClass deleteWeightClass(Integer id) {
+        WeightClass weight = requireWeightClass(id);
+        long usedBy = productVariantRepository.countByWeightClassAndProductDeletedFalse(weight.getCode());
+        if (usedBy > 0) {
+            throw new BusinessException("Cân nặng \"" + weight.getCode() + "\" đang được " + usedBy
+                    + " biến thể sử dụng nên chưa thể xoá. Bạn hãy đổi các biến thể sang cân nặng khác trước.");
+        }
+        weight.setDeleted(true);
+        return weightClassRepository.save(weight);
+    }
+
     // ==================== HÀM NỘI BỘ ====================
+
+    /** Mã cân nặng: bỏ khoảng trắng, viết hoa ("3u" ⇒ "3U"), chỉ chữ + số, tối đa 10 ký tự. */
+    private String requireWeightCode(String rawCode) {
+        String code = rawCode == null ? "" : rawCode.trim().toUpperCase(Locale.ROOT);
+        if (code.isEmpty()) {
+            throw new BusinessException("Vui lòng nhập mã cân nặng (ví dụ 3U).");
+        }
+        if (code.length() > 10 || !code.matches("[0-9A-Z]+")) {
+            throw new BusinessException("Mã cân nặng chỉ gồm chữ và số, tối đa 10 ký tự (ví dụ 3U, 6U).");
+        }
+        return code;
+    }
+
+    private void applyWeightClassForm(WeightClass weight, WeightClassForm form) {
+        weight.setWeightRange(trimToNull(form.getWeightRange()));
+        weight.setDescription(trimToNull(form.getDescription()));
+        weight.setSortOrder(form.getSortOrder() == null ? 0 : Math.max(0, form.getSortOrder()));
+    }
 
     private Map<Integer, Long> usageByBrand() {
         return productRepository.countActiveProductsByBrand().stream()

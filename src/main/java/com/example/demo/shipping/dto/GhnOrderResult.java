@@ -15,7 +15,7 @@ public record GhnOrderResult(
         @JsonProperty("expected_delivery_time") String expectedDeliveryTime,
         @JsonProperty("sort_code") String sortCode,
         @JsonProperty("trans_type") String transType,
-        @JsonProperty("fee") GhnFee fee,
+        @JsonProperty("fee") GhnOrderFee fee,
         @JsonProperty("message_display") String messageDisplay) {
 
     public GhnOrderResult(String orderCode, long totalFee, String expectedDeliveryTime,

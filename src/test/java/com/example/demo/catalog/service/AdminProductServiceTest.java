@@ -3,6 +3,8 @@ package com.example.demo.catalog.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,10 +28,14 @@ import com.example.demo.order.repository.OrderItemRepository;
 import com.example.demo.catalog.repository.ProductImageRepository;
 import com.example.demo.catalog.repository.ProductRepository;
 import com.example.demo.catalog.repository.ProductVariantRepository;
+import com.example.demo.catalog.repository.WeightClassRepository;
+import com.example.demo.catalog.entity.WeightClass;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,9 +69,18 @@ class AdminProductServiceTest {
     private CategoryRepository categoryRepository;
     @Mock
     private FileStorageService fileStorageService;
+    @Mock
+    private WeightClassRepository weightClassRepository;
 
     @InjectMocks
     private AdminProductServiceImpl adminProductService;
+
+    /** Danh mục cân nặng đang hoạt động trong DB (bảng weight_classes) cho các test biến thể. */
+    @BeforeEach
+    void activeWeightClasses() {
+        lenient().when(weightClassRepository.existsByCodeAndDeletedFalse(anyString()))
+                .thenAnswer(invocation -> Set.of("2U", "3U", "4U", "5U").contains(invocation.<String>getArgument(0)));
+    }
 
     // ==================== SẢN PHẨM ====================
 
@@ -202,19 +217,58 @@ class AdminProductServiceTest {
     }
 
     @Test
-    @DisplayName("Trọng lượng/cỡ cán ngoài danh mục ⇒ chặn (CK_variants_weight, CK_variants_grip)")
+    @DisplayName("Trọng lượng không có trong danh mục cân nặng / cỡ cán ngoài G3–G6 ⇒ chặn (FK_variants_weight, CK_variants_grip)")
     void createVariant_rejectsInvalidWeightAndGrip() {
         VariantForm badWeight = variantForm("YX-AX100ZZ-01");
-        badWeight.setWeightClass("6U");
+        badWeight.setWeightClass("6U");                 // chưa được thêm ở trang Cân nặng
         assertThatThrownBy(() -> adminProductService.createVariant(PRODUCT_ID, badWeight))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("Trọng lượng chỉ nhận");
+                .hasMessageContaining("không có trong danh mục cân nặng");
 
         VariantForm badGrip = variantForm("YX-AX100ZZ-01");
         badGrip.setGripSize("G7");
         assertThatThrownBy(() -> adminProductService.createVariant(PRODUCT_ID, badGrip))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Cỡ cán chỉ nhận");
+    }
+
+    @Test
+    @DisplayName("Mức cân nặng mới (6U) dùng được ngay sau khi admin thêm vào danh mục; mã viết thường được chuẩn hoá")
+    void createVariant_acceptsNewlyAddedWeightClass() {
+        when(weightClassRepository.existsByCodeAndDeletedFalse("6U")).thenReturn(true);
+        when(productRepository.findDetailById(PRODUCT_ID)).thenReturn(Optional.of(product(ProductStatus.ACTIVE)));
+        when(productVariantRepository.save(any(ProductVariant.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        VariantForm form = variantForm("YX-AX100ZZ-06");
+        form.setWeightClass(" 6u ");
+
+        ProductVariant created = adminProductService.createVariant(PRODUCT_ID, form);
+
+        assertThat(created.getWeightClass()).isEqualTo("6U");
+    }
+
+    @Test
+    @DisplayName("Ô chọn cân nặng: theo thứ tự danh mục, và giữ cả mã đã xoá mềm mà biến thể đang sửa vẫn dùng")
+    void weightClassOptions_keepsCurrentSoftDeletedCode() {
+        WeightClass w3 = weight("3U", 2);
+        WeightClass w4 = weight("4U", 3);
+        WeightClass old2 = weight("2U", 1);
+        old2.setDeleted(true);
+        when(weightClassRepository.findByDeletedFalseOrderBySortOrderAscCodeAsc()).thenReturn(List.of(w3, w4));
+        when(weightClassRepository.findByCode("2U")).thenReturn(Optional.of(old2));
+
+        assertThat(adminProductService.weightClassOptions(null)).extracting(WeightClass::getCode)
+                .containsExactly("3U", "4U");
+        assertThat(adminProductService.weightClassOptions("2u")).extracting(WeightClass::getCode)
+                .containsExactly("3U", "4U", "2U");
+        assertThat(adminProductService.weightClassOptions("4U")).extracting(WeightClass::getCode)
+                .containsExactly("3U", "4U");
+    }
+
+    private WeightClass weight(String code, int sortOrder) {
+        WeightClass weight = new WeightClass();
+        weight.setCode(code);
+        weight.setSortOrder(sortOrder);
+        return weight;
     }
 
     @Test

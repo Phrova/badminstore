@@ -71,6 +71,7 @@ public class OrderSummaryView {
             case COD -> "COD";
             case BANK_TRANSFER -> "Chuyển khoản";
             case CASH -> "Tiền mặt";
+            case VNPAY -> "VNPay";
         };
     }
 

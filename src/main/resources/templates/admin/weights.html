@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Quản lý cân nặng</title>
+</head>
+<body>
+
+<th:block layout:fragment="content">
+
+    <div class="page-head">
+        <div>
+            <h1 class="page-title"><i class="bi bi-speedometer" aria-hidden="true"></i> Quản lý cân nặng</h1>
+            <p class="text-muted small mb-0">Cân nặng vợt (2U, 3U, 4U, 5U…) dùng khi tạo biến thể sản phẩm.</p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small" th:text="|${weights.size()} mức cân nặng|">0 mức cân nặng</span>
+            <a class="btn btn-sm btn-primary" th:href="@{/admin/can-nang/tao-moi}">
+                <i class="bi bi-plus-square" aria-hidden="true"></i> Thêm cân nặng
+            </a>
+        </div>
+    </div>
+
+    <form class="card-soft mb-3" method="get" th:action="@{/admin/can-nang}">
+        <div class="card-body row g-2 align-items-end">
+            <div class="col-sm-8 col-lg-5">
+                <label class="form-label small" for="keyword">Tìm theo mã / khoảng gram / mô tả</label>
+                <input class="form-control" id="keyword" name="keyword" th:value="${keyword}"
+                       placeholder="Ví dụ: 4U">
+            </div>
+            <div class="col-lg-4 d-flex gap-2">
+                <button class="btn btn-primary" type="submit">
+                    <i class="bi bi-search" aria-hidden="true"></i> Tìm
+                </button>
+                <a class="btn btn-outline-secondary" th:href="@{/admin/can-nang}">Xoá lọc</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="card-soft">
+        <div class="table-responsive table-scroll">
+            <table class="table table-hover align-middle mb-0 table-sticky">
+                <thead>
+                <tr>
+                    <th scope="col">Mã</th>
+                    <th scope="col">Khoảng trọng lượng / Mô tả</th>
+                    <th scope="col" class="text-center">Thứ tự</th>
+                    <th scope="col" class="text-center">Biến thể đang dùng</th>
+                    <th scope="col">Cập nhật</th>
+                    <th scope="col" class="text-end">Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${weights}">
+                    <td><span class="badge text-bg-light border fs-6" th:text="${row.weightClass.code}">4U</span></td>
+                    <td>
+                        <div class="fw-semibold" th:text="${row.weightClass.weightRange ?: '—'}">80 – 84 g</div>
+                        <div class="small text-muted" th:if="${row.weightClass.description != null}"
+                             th:text="${row.weightClass.description}">Mô tả</div>
+                    </td>
+                    <td class="text-center" th:text="${row.weightClass.sortOrder}">1</td>
+                    <td class="text-center">
+                        <span th:if="${row.variantCount > 0}" th:text="${row.variantCount}">0</span>
+                        <span th:unless="${row.variantCount > 0}" class="text-muted">0</span>
+                    </td>
+                    <td class="small">
+                        <span th:insert="~{fragments/common :: dateTime(${row.weightClass.updatedAt})}">00/00/0000</span>
+                    </td>
+                    <td class="text-end">
+                        <div class="d-flex justify-content-end gap-1">
+                            <a class="btn btn-sm btn-outline-primary"
+                               th:href="@{/admin/can-nang/{id}/sua(id=${row.weightClass.id})}"
+                               th:attr="aria-label=|Sửa cân nặng ${row.weightClass.code}|" title="Sửa cân nặng">
+                                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                <span class="d-none d-xl-inline">Sửa</span>
+                            </a>
+                            <form th:action="@{/admin/can-nang/{id}/xoa(id=${row.weightClass.id})}"
+                                  method="post" class="d-inline"
+                                  th:data-confirm="${'Xoá cân nặng ' + row.weightClass.code + '? Chỉ xoá được khi chưa có biến thể nào dùng mức này.'}">
+                                <button class="btn btn-sm btn-outline-danger" type="submit"
+                                        th:attr="aria-label=|Xoá cân nặng ${row.weightClass.code}|" title="Xoá cân nặng">
+                                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${weights.isEmpty()}">
+                    <td colspan="6" class="p-0"
+                        th:insert="~{fragments/common :: emptyState('bi-speedometer', 'Chưa có mức cân nặng nào. Hãy thêm để dùng khi tạo biến thể.')}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</th:block>
+
+</body>
+</html>

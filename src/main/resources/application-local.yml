@@ -2,7 +2,7 @@
 spring:
   datasource:
     url: jdbc:sqlserver://localhost:1433;databaseName=BadminStore;encrypt=true;trustServerCertificate=true
-    username: test
+    username: sa
     password: 123456
 
 app:
@@ -15,3 +15,7 @@ app:
       bank-name: Techcombank
       account-number: 19037665605010       # số tài khoản thật của bạn
       account-name: NGUYEN Mau Nam Duong      # tên chủ tài khoản, in hoa, không dấu
+    vnpay:                                    # VNPay SANDBOX (email VNPay gửi) – KHÔNG commit hash-secret
+      tmn-code: B36K0T6Y
+      hash-secret: LXCCARGCILXVFJAIISACLJZTMYXGOLXP
+      pay-url: https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html

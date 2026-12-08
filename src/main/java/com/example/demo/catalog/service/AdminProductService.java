@@ -10,6 +10,7 @@ import com.example.demo.catalog.entity.Category;
 import com.example.demo.catalog.entity.Product;
 import com.example.demo.catalog.entity.ProductImage;
 import com.example.demo.catalog.entity.ProductVariant;
+import com.example.demo.catalog.entity.WeightClass;
 import com.example.demo.catalog.enums.ProductStatus;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,12 @@ public interface AdminProductService {
     List<Brand> brands();
 
     List<Category> categories();
+
+    /**
+     * Các mức cân nặng cho ô chọn của form biến thể (đang hoạt động, theo thứ tự hiển thị).
+     * Nếu biến thể đang sửa dùng một mã đã bị xoá mềm thì vẫn kèm mã đó để không mất giá trị hiện tại.
+     */
+    List<WeightClass> weightClassOptions(String currentCode);
 
     Product requireProduct(Integer id);
 

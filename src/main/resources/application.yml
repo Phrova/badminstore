@@ -29,7 +29,7 @@ spring:
       max-request-size: 10MB
 
 server:
-  port: 8088
+  port: 8080
   servlet:
     encoding:
       force: true                        # ép UTF-8 cho request/response
@@ -54,18 +54,24 @@ app:
       bank-name: ${BANK_NAME:MB Bank (Ngân hàng Quân đội)}
       account-number: ${BANK_ACCOUNT_NUMBER:0123456789}
       account-name: ${BANK_ACCOUNT_NAME:CONG TY BADSTORE DEMO}
+    vnpay:                               # Cổng VNPay (SANDBOX). Đăng ký miễn phí: https://sandbox.vnpayment.vn/devreg/ (cổng thanh toán test: sandbox.vnpaytest.vn)
+      enabled: ${VNPAY_ENABLED:true}
+      tmn-code: ${VNPAY_TMN_CODE:}        # KHÔNG commit – đặt ở application-local.yml / biến môi trường
+      hash-secret: ${VNPAY_HASH_SECRET:}  # KHÔNG commit – thiếu 1 trong 2 giá trị ⇒ ẩn lựa chọn VNPay
+      pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html}
+      return-url: ${VNPAY_RETURN_URL:}    # trống = tự dùng địa chỉ đang truy cập + /thanh-toan/vnpay/ket-qua
 
-  ghn:                                   # Giao Hàng Nhanh (tuỳ chọn)
+  ghn:                                   # Giao Hàng Nhanh – phí ship lấy từ API GHN (môi trường thử nghiệm/staging)
     enabled: ${GHN_ENABLED:true}
-    mock: ${GHN_MOCK:true}               # true = offline: dùng resources/ghn/*.json
+    mock: ${GHN_MOCK:false}              # false = gọi API GHN thật; true = offline: dữ liệu giả trong resources/ghn/*.json
     mock-status: ${GHN_MOCK_STATUS:delivering}
     environment: ${GHN_ENVIRONMENT:staging}
     allow-production: ${GHN_ALLOW_PRODUCTION:false}
     base-url: ${GHN_BASE_URL:https://dev-online-gateway.ghn.vn/shiip/public-api}
     print-base-url: ${GHN_PRINT_BASE_URL:https://dev-online-gateway.ghn.vn}
     token: ${GHN_TOKEN:2d976526-fe2a-44c4-9c83-81d40250c877}                 # không commit token
-    shop-id: ${GHN_SHOP_ID:2546099}
-    address-model: ${GHN_ADDRESS_MODEL:auto}   # auto | new | legacy
+    shop-id: ${GHN_SHOP_ID:236670}       # ShopId (KHÔNG phải ClientId 2546099) – shop đã khai báo địa chỉ lấy hàng ở Hoàn Kiếm, Hà Nội
+    address-model: ${GHN_ADDRESS_MODEL:new}   # new = Tỉnh → Phường/Xã (sau sáp nhập 2025). Shop 236670 dùng địa chỉ mới nên GHN CHỈ tạo vận đơn với kiểu này | legacy | auto
     from-district-id: ${GHN_FROM_DISTRICT_ID:}
     from-ward-code: ${GHN_FROM_WARD_CODE:}
     from-name: ${app.shop.name}

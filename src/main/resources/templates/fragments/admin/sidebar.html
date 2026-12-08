@@ -60,6 +60,12 @@
             </a>
         </li>
         <li class="nav-item">
+            <a class="nav-link" th:classappend="${active == 'weights'} ? 'active'"
+               th:aria-current="${active == 'weights'} ? 'page' : null" th:href="@{/admin/can-nang}">
+                <i class="bi bi-speedometer" aria-hidden="true"></i> Cân nặng
+            </a>
+        </li>
+        <li class="nav-item">
             <a class="nav-link" th:classappend="${active == 'vouchers'} ? 'active'"
                th:aria-current="${active == 'vouchers'} ? 'page' : null" th:href="@{/admin/voucher}">
                 <i class="bi bi-ticket-perforated" aria-hidden="true"></i> Voucher

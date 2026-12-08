@@ -38,7 +38,7 @@ import com.example.demo.cart.service.CartService;
 import com.example.demo.voucher.service.VoucherService;
 import com.example.demo.user.service.AddressService;
 import com.example.demo.order.service.OrderCodeGenerator;
-import com.example.demo.shipping.service.GhnAddressService;
+import com.example.demo.shipping.service.GhnAddressService;
 import com.example.demo.checkout.service.CheckoutService;
 
 /**
@@ -146,7 +146,15 @@ public class CheckoutServiceImpl implements CheckoutService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         int totalQuantity = order.getItems().stream().mapToInt(OrderItem::getQuantity).sum();
         order.setSubtotal(subtotal);
-        order.setShippingFee(shippingQuote(subtotal, address, totalQuantity).fee());
+        BigDecimal shippingFee = shippingQuote(subtotal, address, totalQuantity).fee();
+        if (shippingFee == null) {
+            // GHN đang bật nhưng không báo được phí cho địa chỉ này ⇒ KHÔNG tự lấy phí cố định, chặn đặt hàng.
+            throw new BusinessException("Chưa tính được phí giao hàng từ Giao Hàng Nhanh cho địa chỉ \""
+                    + address.getFullAddress() + "\". Địa chỉ cần được chọn từ danh sách Tỉnh/Thành – Phường/Xã "
+                    + "của GHN (địa chỉ nhập tay hoặc địa chỉ cũ còn Quận/Huyện không dùng được): bạn hãy sửa "
+                    + "địa chỉ trong Sổ địa chỉ rồi đặt lại (hoặc thử lại sau ít phút nếu GHN đang gián đoạn).");
+        }
+        order.setShippingFee(shippingFee);
 
         BigDecimal discount = BigDecimal.ZERO;
         Voucher voucher = null;
@@ -179,24 +187,38 @@ public class CheckoutServiceImpl implements CheckoutService {
     }
 
     /**
-     * Phí vận chuyển THẬT của một địa chỉ cụ thể:
-     * – đơn đủ ngưỡng miễn phí ⇒ 0 ₫;
-     * – địa chỉ có mã quận của GHN và GHN đang bật ⇒ phí theo API GHN (dữ liệu đã cache nên gọi lại rất nhẹ);
-     * – còn lại (GHN tắt, địa chỉ nhập tay, GHN lỗi) ⇒ phí cố định của shop.
+     * Phí vận chuyển THẬT của một địa chỉ cụ thể – phí ship DỰA TRÊN API GIAO HÀNG NHANH:
+     * – đơn đủ ngưỡng miễn phí (khuyến mãi của shop) ⇒ 0 ₫;
+     * – GHN bị TẮT trong cấu hình (app.ghn.enabled=false / thiếu token, shopId) ⇒ phí cố định của shop;
+     * – GHN đang bật ⇒ phí theo API GHN (theo địa chỉ + khối lượng, có cache);
+     *   không tính được (địa chỉ nhập tay chưa có mã GHN, GHN lỗi) ⇒ fee = null: KHÔNG tự dùng phí cố định,
+     *   trang thanh toán báo "chưa tính được" và {@link #placeOrder} chặn đặt hàng.
      */
     private ShippingQuote shippingQuote(BigDecimal subtotal, UserAddress address, int totalQuantity) {
-        BigDecimal flatFee = CheckoutService.shippingFeeFor(subtotal);
-        if (flatFee.signum() == 0 || address == null) {
-            return new ShippingQuote(flatFee, false);
+        BigDecimal shopFee = CheckoutService.shippingFeeFor(subtotal);
+        if (!ghnAddressService.isShippingAvailable()) {
+            return new ShippingQuote(shopFee, false);
+        }
+        if (address == null) {
+            return new ShippingQuote(null, false);
+        }
+        // Shop GHN dùng địa chỉ MỚI 2 cấp ⇒ GHN chỉ tạo vận đơn được với địa chỉ kiểu mới.
+        // Địa chỉ lưu theo kiểu cũ (có Quận/Huyện) phải được chọn lại, kể cả khi đơn được miễn phí ship.
+        if (ghnAddressService.isNewAddressModel() && address.getDistrictId() != null) {
+            return new ShippingQuote(null, false);
         }
         int weightGram = ghnAddressService.shippingWeight(totalQuantity);
         BigDecimal ghnFee = address.getDistrictId() != null
                 ? ghnAddressService.feeOrNull(address.getDistrictId(), address.getWardCode(), weightGram)
                 : ghnAddressService.feeOrNull(address, weightGram);
-        return ghnFee == null ? new ShippingQuote(flatFee, false) : new ShippingQuote(ghnFee, true);
+        if (ghnFee == null) {
+            return new ShippingQuote(null, false);          // GHN không nhận địa chỉ này ⇒ không giao được
+        }
+        // Đơn đủ ngưỡng: miễn phí cho khách, nhưng địa chỉ đã được GHN xác nhận giao được ở bước trên.
+        return shopFee.signum() == 0 ? new ShippingQuote(BigDecimal.ZERO, false) : new ShippingQuote(ghnFee, true);
     }
 
-    /** Phí ship đã chọn + cờ cho biết phí đó có đến từ GHN hay không (để giao diện gắn nhãn). */
+    /** Phí ship (null = GHN chưa tính được) + cờ cho biết phí đó có đến từ GHN hay không (để gắn nhãn). */
     private record ShippingQuote(BigDecimal fee, boolean fromGhn) {
     }
 
@@ -209,7 +231,7 @@ public class CheckoutServiceImpl implements CheckoutService {
             throw new BusinessException("Phương thức thanh toán không hợp lệ. Bạn chọn lại giúp mình nhé.");
         }
         if (method == PaymentMethod.CASH) {
-            throw new BusinessException("Đơn đặt online chỉ hỗ trợ COD hoặc chuyển khoản ngân hàng.");
+            throw new BusinessException("Đơn đặt online chỉ hỗ trợ COD, chuyển khoản ngân hàng hoặc VNPay.");
         }
         return method;
     }

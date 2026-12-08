@@ -411,7 +411,7 @@ public class AdminProductController {
         model.addAttribute("product", product);
         model.addAttribute("variantId", variantId);
         model.addAttribute("variantStatuses", VariantStatus.values());
-        model.addAttribute("weightClasses", List.of("2U", "3U", "4U", "5U"));
+        model.addAttribute("weightClasses", adminProductService.weightClassOptions(form.getWeightClass()));
         model.addAttribute("gripSizes", List.of("G3", "G4", "G5", "G6"));
         model.addAttribute("adminMenu", "products");
     }

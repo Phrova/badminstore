@@ -31,7 +31,7 @@ public class VariantForm {
     private String color;
 
     @NotBlank(message = "Vui lòng chọn trọng lượng.")
-    @Pattern(regexp = "[2-5]U", message = "Trọng lượng chỉ nhận 2U, 3U, 4U hoặc 5U.")
+    @Size(max = 10, message = "Mã trọng lượng tối đa 10 ký tự.")   // danh sách hợp lệ nằm ở bảng weight_classes
     private String weightClass;
 
     @NotBlank(message = "Vui lòng chọn cỡ cán.")

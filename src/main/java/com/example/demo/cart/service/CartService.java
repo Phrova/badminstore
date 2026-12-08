@@ -8,7 +8,7 @@ import com.example.demo.cart.dto.CartView;
  *
  * Nguyên tắc kiểm tra số lượng (tiêu chí "validate chính xác số lượng" mức Khá):
  * – luôn đọc lại tồn kho từ DB ở MỌI thao tác (thêm/sửa), không tin số lượng từ client;
- * – số lượng 1 dòng từ 1..{@value #MAX_QUANTITY_PER_LINE} và không vượt tồn kho hiện tại;
+ * – số lượng 1 dòng tối thiểu 1 và KHÔNG vượt tồn kho hiện tại của phiên bản (không còn trần cố định);
  * – khi cộng dồn số lượng cũ + số lượng mới vẫn phải ≤ tồn kho.
  */
 public interface CartService {

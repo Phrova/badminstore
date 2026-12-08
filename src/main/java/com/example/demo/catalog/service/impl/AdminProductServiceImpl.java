@@ -10,6 +10,7 @@ import com.example.demo.catalog.entity.Category;
 import com.example.demo.catalog.entity.Product;
 import com.example.demo.catalog.entity.ProductImage;
 import com.example.demo.catalog.entity.ProductVariant;
+import com.example.demo.catalog.entity.WeightClass;
 import com.example.demo.catalog.enums.BulkPriceMode;
 import com.example.demo.catalog.enums.ProductStatus;
 import com.example.demo.catalog.enums.VariantStatus;
@@ -39,7 +40,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
 import com.example.demo.catalog.service.AdminProductService;
 import com.example.demo.catalog.service.FileStorageService;
 

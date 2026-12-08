@@ -2,8 +2,10 @@ package com.example.demo.catalog.controller;
 
 import com.example.demo.catalog.dto.BrandForm;
 import com.example.demo.catalog.dto.CategoryForm;
+import com.example.demo.catalog.dto.WeightClassForm;
 import com.example.demo.catalog.entity.Brand;
 import com.example.demo.catalog.entity.Category;
+import com.example.demo.catalog.entity.WeightClass;
 import com.example.demo.common.exception.BusinessException;
 import com.example.demo.catalog.service.AdminCatalogService;
 import jakarta.validation.Valid;
@@ -197,7 +199,96 @@ public class AdminCatalogController {
         return "redirect:/admin/loai-vot";
     }
 
+    // ==================== CÂN NẶNG VỢT ====================
+
+    @GetMapping("/can-nang")
+    public String weightList(@RequestParam(name = "keyword", required = false) String keyword, Model model) {
+        model.addAttribute("weights", adminCatalogService.searchWeightClasses(keyword));
+        model.addAttribute("keyword", keyword == null ? "" : keyword);
+        model.addAttribute("adminMenu", "weights");
+        return "admin/weights";
+    }
+
+    @GetMapping("/can-nang/tao-moi")
+    public String weightCreateForm(Model model) {
+        prepareWeightForm(model, new WeightClassForm(), null);
+        return "admin/weight-form";
+    }
+
+    @PostMapping("/can-nang")
+    public String weightCreate(@Valid @ModelAttribute("form") WeightClassForm form,
+                               BindingResult bindingResult,
+                               Model model,
+                               RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            prepareWeightForm(model, form, null);
+            return "admin/weight-form";
+        }
+        try {
+            WeightClass weight = adminCatalogService.createWeightClass(form);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã thêm cân nặng \"" + weight.getCode() + "\".");
+            return "redirect:/admin/can-nang";
+        } catch (BusinessException ex) {
+            model.addAttribute("formError", ex.getMessage());
+            prepareWeightForm(model, form, null);
+            return "admin/weight-form";
+        }
+    }
+
+    @GetMapping("/can-nang/{id}/sua")
+    public String weightEditForm(@PathVariable("id") Integer id, Model model) {
+        WeightClass weight = adminCatalogService.requireWeightClass(id);
+        WeightClassForm form = new WeightClassForm();
+        form.setCode(weight.getCode());
+        form.setWeightRange(weight.getWeightRange());
+        form.setDescription(weight.getDescription());
+        form.setSortOrder(weight.getSortOrder());
+        prepareWeightForm(model, form, id);
+        return "admin/weight-form";
+    }
+
+    @PostMapping("/can-nang/{id}")
+    public String weightUpdate(@PathVariable("id") Integer id,
+                               @Valid @ModelAttribute("form") WeightClassForm form,
+                               BindingResult bindingResult,
+                               Model model,
+                               RedirectAttributes redirectAttributes) {
+        if (bindingResult.hasErrors()) {
+            prepareWeightForm(model, form, id);
+            return "admin/weight-form";
+        }
+        try {
+            WeightClass weight = adminCatalogService.updateWeightClass(id, form);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã cập nhật cân nặng \"" + weight.getCode() + "\".");
+            return "redirect:/admin/can-nang";
+        } catch (BusinessException ex) {
+            model.addAttribute("formError", ex.getMessage());
+            prepareWeightForm(model, form, id);
+            return "admin/weight-form";
+        }
+    }
+
+    @PostMapping("/can-nang/{id}/xoa")
+    public String weightDelete(@PathVariable("id") Integer id, RedirectAttributes redirectAttributes) {
+        try {
+            WeightClass weight = adminCatalogService.deleteWeightClass(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Đã xoá cân nặng \"" + weight.getCode() + "\" khỏi danh mục.");
+        } catch (BusinessException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/can-nang";
+    }
+
     // ==================== DỮ LIỆU CHO FORM ====================
+
+    private void prepareWeightForm(Model model, WeightClassForm form, Integer weightId) {
+        model.addAttribute("form", form);
+        model.addAttribute("weightId", weightId);
+        model.addAttribute("adminMenu", "weights");
+    }
 
     private void prepareBrandForm(Model model, BrandForm form, Integer brandId) {
         model.addAttribute("form", form);

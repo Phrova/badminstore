@@ -775,24 +775,55 @@
         var totalLabel = panel.querySelector('[data-order-total]');
         var sourceBadge = panel.querySelector('[data-shipping-source]');
         var shippingEnabled = panel.getAttribute('data-ghn-shipping') !== 'false';
+        var newModel = panel.getAttribute('data-ghn-new-model') === 'true';
 
+        var unavailableAlert = document.querySelector('[data-shipping-unavailable]');
+        var placeOrderButton = document.querySelector('[data-place-order]');
+        var baseDisabled = placeOrderButton && placeOrderButton.getAttribute('data-base-disabled') === 'true';
+
+        /** Chỉ cho đặt hàng khi đã có phí ship (phí lấy từ GHN – server vẫn kiểm tra lại khi lưu đơn). */
+        function setFeeAvailable(available) {
+            if (unavailableAlert) {
+                unavailableAlert.classList.toggle('d-none', available);
+            }
+            if (placeOrderButton) {
+                placeOrderButton.disabled = baseDisabled || !available;
+            }
+        }
+
+        /** fee = null nghĩa là GHN chưa tính được phí cho địa chỉ đang chọn. */
         function applyFee(fee, fromGhn) {
             if (freeShipping) {
+                // Miễn phí ship cho khách, nhưng địa chỉ vẫn phải được GHN nhận giao (fee != null).
+                if (feeLabel) {
+                    feeLabel.textContent = fee != null ? 'Miễn phí' : 'Chưa tính được';
+                    feeLabel.classList.toggle('text-success', fee != null);
+                    feeLabel.classList.toggle('text-warning-emphasis', fee == null);
+                }
+                if (totalLabel) {
+                    totalLabel.textContent = formatMoney(subtotal - discount);
+                }
+                setFeeAvailable(fee != null);
                 return;
             }
+            var available = fee != null;
             if (feeLabel) {
-                feeLabel.textContent = formatMoney(fee);
+                feeLabel.textContent = available ? formatMoney(fee) : 'Chưa tính được';
+                feeLabel.classList.toggle('text-warning-emphasis', !available);
+                feeLabel.classList.toggle('fw-semibold', !available);
             }
             if (sourceBadge) {
                 sourceBadge.classList.toggle('d-none', !fromGhn);
             }
             if (totalLabel) {
-                totalLabel.textContent = formatMoney(subtotal - discount + fee);
+                totalLabel.textContent = formatMoney(subtotal - discount + (available ? fee : 0));
             }
+            setFeeAvailable(available);
         }
 
         function refresh() {
             if (!shippingEnabled) {
+                // GHN bị tắt trong cấu hình ⇒ phí cố định của shop.
                 applyFee(defaultFee, false);
                 return;
             }
@@ -807,7 +838,7 @@
                 var provinceName = checked.getAttribute('data-province-name') || '';
                 var wardName = checked.getAttribute('data-ward-name') || '';
                 if (!provinceId || !wardCode) {
-                    applyFee(defaultFee, false);
+                    applyFee(null, false);      // địa chỉ chưa có mã GHN
                     return;
                 }
                 url = '/api/ghn/phi-ship?provinceId=' + encodeURIComponent(provinceId)
@@ -819,8 +850,9 @@
                     + '&receiverPhone=' + encodeURIComponent(checked.getAttribute('data-receiver-phone') || '')
                     + '&weight=' + weight;
             } else {
-                if (!districtId) {
-                    applyFee(defaultFee, false);
+                if (!districtId || newModel) {
+                    // địa chỉ nhập tay, hoặc địa chỉ CŨ (còn Quận/Huyện) trong khi GHN dùng địa chỉ mới 2 cấp
+                    applyFee(null, false);
                     return;
                 }
                 url = '/api/ghn/phi-ship?districtId=' + encodeURIComponent(districtId)
@@ -829,10 +861,10 @@
 
             fetchJson(url)
                 .then(function (data) {
-                    applyFee(data.fee == null ? defaultFee : Number(data.fee), data.fee != null);
+                    applyFee(data.fee == null ? null : Number(data.fee), data.fee != null);
                 })
                 .catch(function () {
-                    applyFee(defaultFee, false);
+                    applyFee(null, false);      // GHN lỗi/mất mạng ⇒ chưa đặt được, không tự dùng phí cố định
                 });
         }
 
